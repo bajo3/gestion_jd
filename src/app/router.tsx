@@ -2,7 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { isAuthenticated } from "@/lib/auth";
+import { logout, refreshAccess, useAuth } from "@/lib/auth";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 
@@ -51,17 +51,48 @@ const NotasVersionPage = lazy(() => import("@/pages/NotasVersionPage").then((m) 
 const PendientesPage = lazy(() => import("@/pages/PendientesPage").then((m) => ({ default: m.PendientesPage })));
 const LeadsPage = lazy(() => import("@/pages/LeadsPage").then((m) => ({ default: m.LeadsPage })));
 const ConsultasPage = lazy(() => import("@/pages/ConsultasPage").then((m) => ({ default: m.ConsultasPage })));
+const UsuariosPage = lazy(() => import("@/pages/UsuariosPage").then((m) => ({ default: m.UsuariosPage })));
 const ListaPreciosPage = lazy(() =>
   import("@/pages/precios/ListaPreciosPage").then((m) => ({ default: m.ListaPreciosPage })),
 );
 
 function ProtectedLayout() {
   const location = useLocation();
-  if (!isAuthenticated()) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
-
+  const { status, email, rol } = useAuth();
+  if (status === "loading") return <RouteLoading />;
+  if (status === "signedOut") return <Navigate to="/login" replace state={{ from: location }} />;
+  if (status === "pending" || status === "notStaff") return <NotStaff email={email} pending={status === "pending"} />;
+  if (location.pathname === "/usuarios" && rol !== "admin") return <Navigate to="/" replace />;
   return <AppShell />;
+}
+
+function NotStaff({ email, pending }: { email: string; pending: boolean }) {
+  return (
+    <div className="mx-auto max-w-md space-y-4 p-8 text-sm text-slate-600">
+      <h1 className="text-xl font-bold text-slate-950">{pending ? "Esperando aprobación" : "Usuario sin acceso"}</h1>
+      <p>
+        {pending
+          ? `Tu cuenta (${email}) ya está creada. Un administrador tiene que habilitarla para que puedas entrar.`
+          : `${email || "Este usuario"} no está habilitado en el sistema. Pedile a un administrador que te dé de alta.`}
+      </p>
+      <div className="flex gap-4">
+        {pending ? (
+          <button type="button" className="font-semibold text-slate-950 underline" onClick={() => void refreshAccess()}>
+            Ya me habilitaron
+          </button>
+        ) : null}
+        <button type="button" className="font-semibold text-slate-950 underline" onClick={() => void logout()}>
+          Salir
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LoginRoute() {
+  const { status } = useAuth();
+  if (status === "loading") return <RouteLoading />;
+  return status === "signedOut" ? <LoginPage /> : <Navigate to="/" replace />;
 }
 
 function ContextualDocument({ children }: { children: ReactNode }) {
@@ -84,7 +115,7 @@ export function Router() {
       <Routes>
         <Route
           path="/login"
-          element={isAuthenticated() ? <Navigate to="/" replace /> : <LoginPage />}
+          element={<LoginRoute />}
         />
         <Route element={<ProtectedLayout />}>
           <Route path="/" element={<HomePage />} />
@@ -101,6 +132,7 @@ export function Router() {
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/consultas" element={<ConsultasPage />} />
           <Route path="/lista-precios" element={<ListaPreciosPage />} />
+          <Route path="/usuarios" element={<UsuariosPage />} />
           <Route path="/infracciones" element={<InfraccionesPage />} />
           <Route path="/pendientes" element={<PendientesPage />} />
           <Route path="/notas-version" element={<NotasVersionPage />} />

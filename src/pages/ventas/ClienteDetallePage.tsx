@@ -1,5 +1,6 @@
 import { DniPhotoLinks } from "@/components/documents/DniPhotoLinks";
 import { DniPhotos } from "@/components/documents/DniPhotos";
+import { StoredFileLink } from "@/components/documents/StoredFileLink";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CarFront, ExternalLink, FileText, IdCard, Loader2, ReceiptText, ShoppingCart, UserRound } from "lucide-react";
@@ -114,7 +115,7 @@ function ArchiveDocumentCard({ document }: { document: ConsultaDocument }) {
         <p className="mt-2 truncate font-semibold text-slate-900">{document.title}</p>
         <p className="text-xs text-slate-500">{formatDateTime(document.createdAt)}{document.vehicleLabel ? ` · ${document.vehicleLabel}` : ""}</p>
       </div>
-      {document.fileUrl ? <a href={document.fileUrl} target="_blank" rel="noreferrer"><Button variant="outline"><ExternalLink className="mr-2 h-4 w-4" />Abrir PDF</Button></a> : <span className="text-xs text-amber-700">Sin archivo PDF</span>}
+      {document.fileUrl ? <StoredFileLink url={document.fileUrl}><Button variant="outline"><ExternalLink className="mr-2 h-4 w-4" />Abrir PDF</Button></StoredFileLink> : <span className="text-xs text-amber-700">Sin archivo PDF</span>}
     </div>
   );
 }
@@ -130,7 +131,7 @@ function CurrentDocumentCard({ document }: { document: ClientDocument }) {
       </div>
       <div className="flex flex-wrap gap-2">
         <DniPhotoLinks data={document.data} />
-        {fileUrl ? <a href={fileUrl} target="_blank" rel="noreferrer"><Button variant="outline"><ExternalLink className="mr-2 h-4 w-4" />Abrir PDF</Button></a> : null}
+        {fileUrl ? <StoredFileLink url={fileUrl}><Button variant="outline"><ExternalLink className="mr-2 h-4 w-4" />Abrir PDF</Button></StoredFileLink> : null}
         <Link to={documentUrl(document)}><Button variant={fileUrl ? "ghost" : "outline"}><FileText className="mr-2 h-4 w-4" />{fileUrl ? "Ver datos" : "Abrir documento"}</Button></Link>
       </div>
     </div>

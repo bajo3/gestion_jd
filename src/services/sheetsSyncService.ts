@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/auth";
 const SHEETS_SYNC_URL = "/api/sheets-sync";
 
 export type SheetSyncAction = "read" | "update" | "append" | "clear" | "highlight";
@@ -29,7 +30,7 @@ type SheetSyncPayload = {
  */
 export async function syncToSheet(payload: SheetSyncPayload): Promise<SheetSyncResult> {
   try {
-    const response = await fetch(SHEETS_SYNC_URL, {
+    const response = await apiFetch(SHEETS_SYNC_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

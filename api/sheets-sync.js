@@ -1,3 +1,4 @@
+import { requireStaff } from "./_auth.js";
 import { createSign } from "node:crypto";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -279,6 +280,8 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
+
+  if (!(await requireStaff(request, response))) return;
 
   try {
     const result = await syncPriceListToSheet(request.body ?? {});

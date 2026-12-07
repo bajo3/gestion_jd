@@ -8,6 +8,7 @@ import { syncPriceListToSheet } from "./api/sheets-sync.js";
 import { scanBoleto } from "./api/boleto-scan.js";
 import { scanDni } from "./api/dni-scan.js";
 import { completeDatero } from "./api/datero-ai.js";
+import { registerStaff } from "./api/register.js";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -25,6 +26,8 @@ export default defineConfig(({ mode }) => {
     "GOOGLE_PRIVATE_KEY",
     "GOOGLE_SHEET_ID",
     "GOOGLE_SHEET_NAME",
+    "VITE_SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
   ];
 
   for (const key of serverEnvKeys) {
@@ -94,6 +97,10 @@ export default defineConfig(({ mode }) => {
 
           server.middlewares.use("/api/datero-ai", async (request, response) => {
             handlePost(request, response, completeDatero);
+          });
+
+          server.middlewares.use("/api/register", async (request, response) => {
+            handlePost(request, response, registerStaff);
           });
 
           server.middlewares.use("/api/sheets-sync", async (request, response) => {

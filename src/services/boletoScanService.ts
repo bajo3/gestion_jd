@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/auth";
 import { toVehicleInput } from "@/lib/vehicleInput";
 import { formatCurrency } from "@/lib/utils";
 import { archiveDocument, normalizePlate, searchDocuments, updateArchivedDocument } from "@/services/documentsService";
@@ -127,7 +128,7 @@ export async function scanBoletoFile(file: File): Promise<BoletoExtraction> {
     mediaType = "image/jpeg";
   }
 
-  const response = await fetch(SCAN_URL, {
+  const response = await apiFetch(SCAN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fileName: file.name, mediaType, data: await blobToBase64(blob) }),

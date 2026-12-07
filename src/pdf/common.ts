@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { fetchStoredBlob } from "@/lib/storedFiles";
 
 const JD_LOGO_RATIO = 749 / 217;
 
@@ -8,9 +9,8 @@ export function createPdf(options?: unknown) {
 
 export async function loadImageDataUrl(url: string) {
   try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    const blob = await response.blob();
+    // Tambien resuelve las fotos del bucket privado (DNI).
+    const blob = await fetchStoredBlob(url);
 
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();

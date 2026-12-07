@@ -1,27 +1,34 @@
 import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { login } from "@/lib/auth";
+import { login, register } from "@/lib/auth";
 
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState("");
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [nombre, setNombre] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
 
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/";
 
-  const onSubmit = (event: React.FormEvent) => {
+  const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (login(username, password)) {
-      navigate(from, { replace: true });
+    setSending(true);
+    setError("");
+    const failure = mode === "login" ? await login(email, password) : await register(nombre, email, password);
+    setSending(false);
+    if (failure) {
+      setError(failure);
       return;
     }
-    setError("Usuario o contraseña incorrectos.");
+    navigate(from, { replace: true });
   };
 
   return (
@@ -55,21 +62,35 @@ export function LoginPage() {
               <p className="text-sm font-semibold uppercase tracking-[0.24em] text-slate-400">
                 Acceso
               </p>
-              <h2 className="text-3xl font-bold text-slate-950">Iniciar sesion</h2>
+              <h2 className="text-3xl font-bold text-slate-950">{mode === "login" ? "Iniciar sesion" : "Crear cuenta"}</h2>
               <p className="text-sm text-slate-500">
-                Credenciales actuales: usuario <strong>admin</strong>, clave <strong>2025</strong>.
+                {mode === "login"
+                  ? "Ingresá con tu email y contraseña."
+                  : "Después de registrarte, un administrador tiene que habilitar tu acceso."}
               </p>
             </div>
 
-            <form className="space-y-4" onSubmit={onSubmit}>
+            <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
+              {mode === "register" ? (
+                <label className="grid gap-2 text-sm font-medium text-slate-700">
+                  Nombre
+                  <Input autoComplete="name" value={nombre} onChange={(event) => setNombre(event.target.value)} />
+                </label>
+              ) : null}
               <label className="grid gap-2 text-sm font-medium text-slate-700">
-                Usuario
-                <Input value={username} onChange={(event) => setUsername(event.target.value)} />
+                Email
+                <Input
+                  type="email"
+                  autoComplete="username"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                />
               </label>
               <label className="grid gap-2 text-sm font-medium text-slate-700">
                 Contraseña
                 <Input
                   type="password"
+                  autoComplete={mode === "login" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
@@ -77,11 +98,25 @@ export function LoginPage() {
 
               {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
 
-              <Button type="submit" className="w-full bg-black text-white hover:bg-black/90">
-                <LockKeyhole className="mr-2 h-4 w-4" />
-                Entrar
+              <Button type="submit" disabled={sending} className="w-full bg-black text-white hover:bg-black/90">
+                {mode === "login" ? <LockKeyhole className="mr-2 h-4 w-4" /> : <UserPlus className="mr-2 h-4 w-4" />}
+                {mode === "login" ? (sending ? "Entrando…" : "Entrar") : sending ? "Creando cuenta…" : "Crear cuenta"}
               </Button>
             </form>
+
+            <p className="text-center text-sm text-slate-500">
+              {mode === "login" ? "¿No tenés cuenta?" : "¿Ya tenés cuenta?"}{" "}
+              <button
+                type="button"
+                className="font-semibold text-slate-950 underline"
+                onClick={() => {
+                  setMode(mode === "login" ? "register" : "login");
+                  setError("");
+                }}
+              >
+                {mode === "login" ? "Registrate" : "Iniciá sesión"}
+              </button>
+            </p>
           </CardContent>
         </Card>
       </div>

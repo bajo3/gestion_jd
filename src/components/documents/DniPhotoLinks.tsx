@@ -1,4 +1,5 @@
 import { IdCard } from "lucide-react";
+import { StoredFileLink } from "@/components/documents/StoredFileLink";
 import { Button } from "@/components/ui/button";
 
 /** Botones para abrir las fotos del DNI guardadas con un documento (Datero, Formulario cliente). */
@@ -12,12 +13,12 @@ export function DniPhotoLinks({ data }: { data: Record<string, unknown> }) {
   return (
     <>
       {photos.map(([label, url]) => (
-        <a key={label} href={url} target="_blank" rel="noreferrer">
+        <StoredFileLink key={label} url={url}>
           <Button variant="outline">
             <IdCard className="mr-2 h-4 w-4" />
             {label}
           </Button>
-        </a>
+        </StoredFileLink>
       ))}
     </>
   );

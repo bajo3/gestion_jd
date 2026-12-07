@@ -1,3 +1,4 @@
+import { apiFetch } from "@/lib/auth";
 import { toShared, type SharedData } from "@/lib/sharedData";
 import { normalizePlate } from "@/services/documentsService";
 import { listVehicles } from "@/services/vehiclesService";
@@ -99,7 +100,7 @@ export async function completeDateroWithAi(values: DateroFormValues, vehicle?: V
 
   const car = await findVehicle(values, vehicle);
   try {
-    const response = await fetch("/api/datero-ai", {
+    const response = await apiFetch("/api/datero-ai", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
