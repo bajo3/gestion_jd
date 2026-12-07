@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import { DniPhotoLinks } from "@/components/documents/DniPhotoLinks";
-import { StoredFileLink } from "@/components/documents/StoredFileLink";
 import { consultaDocumentLabels, formatConsultaAmount, searchConsultas, type ConsultaDocument, type ConsultaFilter } from "@/services/consultasService";
 
 const documentEditorPaths = {
@@ -68,9 +67,9 @@ function DocumentCard({ document }: { document: ConsultaDocument }) {
 
         <div className="flex flex-wrap gap-2">
           {document.fileUrl ? (
-            <StoredFileLink url={document.fileUrl}>
+            <a href={document.fileUrl} target="_blank" rel="noreferrer">
               <Button variant="outline"><ExternalLink className="mr-2 h-4 w-4" />Abrir PDF</Button>
-            </StoredFileLink>
+            </a>
           ) : (
             <Link to={documentEditorUrl(document)}><Button variant="outline"><FileText className="mr-2 h-4 w-4" />Abrir documento</Button></Link>
           )}

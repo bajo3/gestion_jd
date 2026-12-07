@@ -18,11 +18,10 @@ import {
   ShieldAlert,
   StickyNote,
   Tag,
-  UserCog,
   Users,
   X,
 } from "lucide-react";
-import { logout, useAuth } from "@/lib/auth";
+import { logout } from "@/lib/auth";
 import { useInstallApp } from "@/lib/installPrompt";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -78,7 +77,6 @@ export function AppShell() {
   const navigate = useNavigate();
   const [missingSales, setMissingSales] = useState(0);
   const installApp = useInstallApp();
-  const { rol } = useAuth();
 
   const handleInstall = async () => {
     if (installApp.needsInstructions) {
@@ -116,7 +114,6 @@ export function AppShell() {
         .find((item) => isNavigationItemActive(location.pathname, item.to));
 
       if (location.pathname === "/notas-version") return "Notas de versión";
-      if (location.pathname === "/usuarios") return "Usuarios";
       return currentItem?.label ?? "Gestion JD";
     },
     [location.pathname],
@@ -128,8 +125,8 @@ export function AppShell() {
     localStorage.setItem(SIDEBAR_KEY, next ? "1" : "0");
   };
 
-  const handleLogout = async () => {
-    await logout();
+  const handleLogout = () => {
+    logout();
     navigate("/login");
   };
 
@@ -171,7 +168,7 @@ export function AppShell() {
       </div>
 
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
-        {[...navigation, ...(rol === "admin" ? [{ to: "/usuarios", label: "Usuarios", icon: UserCog }] : [])].map((item) => {
+        {navigation.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -249,7 +246,7 @@ export function AppShell() {
             "w-full bg-white/8 text-white hover:bg-white/12",
             collapsed ? "justify-center px-0" : "justify-start",
           )}
-          onClick={() => void handleLogout()}
+          onClick={handleLogout}
           title={collapsed ? "Cerrar sesion" : undefined}
         >
           <LogOut className={cn("h-4 w-4 shrink-0", collapsed ? "" : "mr-2")} />

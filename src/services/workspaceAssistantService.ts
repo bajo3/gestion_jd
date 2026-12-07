@@ -1,4 +1,3 @@
-import { apiFetch } from "@/lib/auth";
 import { documentLabels, documentRoutes, type DocumentType } from "@/services/documentDraftService";
 import { listAssistantLeads, summarizeLeads } from "@/services/leadsService";
 import { listCommercialAlerts } from "@/services/commercialAlertsService";
@@ -398,7 +397,7 @@ export async function askWorkspaceAssistant(message: string): Promise<WorkspaceA
   const local = localWorkspaceAnswer(message, context);
 
   try {
-    const response = await apiFetch("/api/workspace-assistant", {
+    const response = await fetch("/api/workspace-assistant", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

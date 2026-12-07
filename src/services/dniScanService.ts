@@ -1,4 +1,3 @@
-import { apiFetch } from "@/lib/auth";
 import { readDniFromImage, type DniData } from "@/lib/dniBarcode";
 import { generateId } from "@/lib/utils";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
@@ -60,7 +59,7 @@ async function readWithAi(photos: DniPhoto[]): Promise<DniData> {
   const images = await Promise.all(
     photos.map(async (photo) => ({ side: photo.side, mediaType: "image/jpeg", data: await blobToBase64(await shrinkPhoto(photo.blob)) })),
   );
-  const response = await apiFetch(SCAN_URL, {
+  const response = await fetch(SCAN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ images }),

@@ -1,4 +1,3 @@
-import { requireStaff } from "./_auth.js";
 const DEFAULT_BASE_URL = "https://api.z.ai/api/coding/paas/v4";
 const DEFAULT_MODEL = "glm-5.2";
 
@@ -193,8 +192,6 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
-
-  if (!(await requireStaff(request, response))) return;
 
   try {
     const result = await runWorkspaceAssistant(request.body ?? {});

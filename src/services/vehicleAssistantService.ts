@@ -1,4 +1,3 @@
-import { apiFetch } from "@/lib/auth";
 import { createVehicle, getVehicleById, listVehicles, updateVehicle } from "@/services/vehiclesService";
 import type { Vehicle, VehicleInput, VehicleStatus } from "@/types/vehicles";
 
@@ -449,7 +448,7 @@ async function parseWithGlm(
   currentDraft?: AssistantDraft,
 ): Promise<GlmAssistantResponse | null> {
   try {
-    const response = await apiFetch("/api/ai-assistant", {
+    const response = await fetch("/api/ai-assistant", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

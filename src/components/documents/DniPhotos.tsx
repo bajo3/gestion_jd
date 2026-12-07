@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
 import { Camera, ImageUp, Loader2, ScanLine, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StoredFileLink } from "@/components/documents/StoredFileLink";
 import type { DniData } from "@/lib/dniBarcode";
-import { fetchStoredBlob, useSignedUrl } from "@/lib/storedFiles";
 import { readDniPhotos, shrinkPhoto, uploadDniPhoto, type DniPhoto, type DniSide } from "@/services/dniScanService";
 
 type DniPhotosProps = {
@@ -29,26 +27,11 @@ export function openPicker(input: HTMLInputElement | null, camera: boolean) {
 
 async function photoFromUrl(side: DniSide, url: string): Promise<DniPhoto | null> {
   try {
-    return { side, blob: await fetchStoredBlob(url) };
+    const response = await fetch(url);
+    return response.ok ? { side, blob: await response.blob() } : null;
   } catch {
     return null;
   }
-}
-
-/** Vista previa de una foto guardada (el bucket es privado: usa enlace firmado). */
-function StoredPhoto({ url, alt }: { url: string; alt: string }) {
-  const src = useSignedUrl(url);
-  return (
-    <StoredFileLink url={url}>
-      {src ? (
-        <img src={src} alt={alt} className="h-48 w-full rounded-2xl border border-slate-200 bg-white object-contain" />
-      ) : (
-        <div className="flex h-48 w-full items-center justify-center rounded-2xl border border-slate-200 bg-white">
-          <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-        </div>
-      )}
-    </StoredFileLink>
-  );
 }
 
 /**
@@ -138,7 +121,9 @@ export function DniPhotos({ frenteUrl, dorsoUrl, onChange, onRead }: DniPhotosPr
             />
             {urls[side] ? (
               <div className="relative">
-                <StoredPhoto url={urls[side]} alt={labels[side]} />
+                <a href={urls[side]} target="_blank" rel="noreferrer">
+                  <img src={urls[side]} alt={labels[side]} className="h-48 w-full rounded-2xl border border-slate-200 bg-white object-contain" />
+                </a>
                 <button
                   type="button"
                   title="Quitar foto"

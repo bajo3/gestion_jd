@@ -1,4 +1,3 @@
-import { requireStaff } from "./_auth.js";
 // Lee las condiciones de la venta que se escriben en el Datero ("Detalles") y las devuelve
 // ordenadas (precio, entrega, seña, usado, credito, tipo de auto) para completar el resto
 // de los documentos de la operacion: Compra y Venta, Recibo, Presupuesto, Operacion
@@ -282,8 +281,6 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
-
-  if (!(await requireStaff(request, response))) return;
 
   try {
     const result = await completeDatero(request.body ?? {});
