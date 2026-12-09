@@ -244,7 +244,8 @@ function RequestCard({ request, onSaved }: { request: ClientRequest; onSaved: ()
   );
 }
 
-export function SolicitudesPage() {
+/** embedded: dentro de la sección MI-JD, sin el encabezado de página. */
+export function SolicitudesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [requests, setRequests] = useState<ClientRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -285,12 +286,14 @@ export function SolicitudesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Mi JD"
-        title="Solicitudes"
-        description="Consultas, reclamos, tasaciones, autos en consignación e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD."
-        actions={<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button>}
-      />
+      {embedded ? null : (
+        <PageHeader
+          eyebrow="Mi JD"
+          title="Solicitudes"
+          description="Consultas, reclamos, tasaciones, autos en consignación e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD."
+          actions={<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button>}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <Select className="w-auto" value={estado} onChange={(e) => setEstado(e.target.value as typeof estado)}>
           <option value="abiertas">Abiertas</option>
@@ -302,6 +305,7 @@ export function SolicitudesPage() {
           {Object.entries(CLIENT_REQUEST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
         {nuevas ? <Badge className={STATE_STYLES.nueva}>{nuevas} nueva{nuevas === 1 ? "" : "s"}</Badge> : null}
+        {embedded ? <Button variant="outline" className="ml-auto" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button> : null}
       </div>
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {loading ? (

@@ -168,3 +168,83 @@ export const REQUEST_STATE_LABELS: Record<ClientRequestState, string> = {
   resuelta: "Resuelta",
   descartada: "Descartada",
 };
+
+// Autos de clientes (los que ve cada cliente en su libreta) -------------------------------------
+
+export type MiJdDeliveredVehicle = {
+  vehicleId: string;
+  clientId: string;
+  clientName: string;
+  label: string;
+  plate: string;
+  deliveredAt: string | null;
+  records: number;
+};
+
+function chunks<T>(list: T[], size = 150) {
+  const out: T[][] = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
+/** Igual que la app: un auto es del cliente si tiene una operación finalizada con él. */
+export async function listDeliveredVehicles(): Promise<MiJdDeliveredVehicle[]> {
+  const db = client();
+  const { data: ops, error } = await db
+    .from("gestion_jd_operations")
+    .select("client_id,vehicle_id,fecha")
+    .eq("status", "finalizada")
+    .not("vehicle_id", "is", null)
+    .not("client_id", "is", null);
+  if (error) throw new Error(error.message);
+  const rows = (ops ?? []) as Array<{ client_id: string; vehicle_id: string; fecha: string | null }>;
+  const vehicleIds = [...new Set(rows.map((r) => r.vehicle_id))];
+  const clientIds = [...new Set(rows.map((r) => r.client_id))];
+
+  const vehicles = new Map<string, { brand: string; model: string; license_plate: string; year: number | null }>();
+  const clients = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const ids of chunks(vehicleIds)) {
+    const [v, r] = await Promise.all([
+      db.from("gestion_jd_vehicles").select("id,brand,model,license_plate,year").in("id", ids),
+      db.from("gestion_jd_service_records").select("vehicle_id").in("vehicle_id", ids),
+    ]);
+    if (v.error) throw new Error(v.error.message);
+    for (const row of v.data ?? []) vehicles.set(row.id, row);
+    for (const row of (r.data ?? []) as Array<{ vehicle_id: string }>) counts.set(row.vehicle_id, (counts.get(row.vehicle_id) ?? 0) + 1);
+  }
+  for (const ids of chunks(clientIds)) {
+    const { data, error: e } = await db.from("gestion_jd_clients").select("id,nombre").in("id", ids);
+    if (e) throw new Error(e.message);
+    for (const row of data ?? []) clients.set(row.id, row.nombre);
+  }
+
+  const seen = new Set<string>();
+  return rows
+    .filter((r) => {
+      const key = `${r.client_id}:${r.vehicle_id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map((r) => {
+      const v = vehicles.get(r.vehicle_id);
+      return {
+        vehicleId: r.vehicle_id,
+        clientId: r.client_id,
+        clientName: clients.get(r.client_id) ?? "",
+        label: (v ? [v.brand, v.model, v.year].filter(Boolean).join(" ") : "") || "Auto sin datos",
+        plate: v?.license_plate ?? "",
+        deliveredAt: r.fecha,
+        records: counts.get(r.vehicle_id) ?? 0,
+      };
+    })
+    .sort((a, b) => (b.deliveredAt ?? "").localeCompare(a.deliveredAt ?? ""));
+}
+
+/** Estado de Mi JD de muchos clientes, en tandas para no armar URLs gigantes. */
+export async function getMiJdStatusMany(clientIds: string[]) {
+  const out: Record<string, MiJdAccountStatus> = {};
+  for (const ids of chunks(clientIds, 200)) Object.assign(out, await getMiJdStatus(ids));
+  return out;
+}

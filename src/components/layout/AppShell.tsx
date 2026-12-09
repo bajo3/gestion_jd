@@ -46,7 +46,7 @@ const navigation = [
   { to: "/boletos", label: "Cargar boletos", icon: ScanText },
   { to: "/leads", label: "Leads", icon: Inbox },
   { to: "/ventas/clientes", label: "Clientes", icon: Users },
-  { to: "/solicitudes", label: "Solicitudes Mi JD", icon: Smartphone },
+  { to: "/mi-jd", label: "MI-JD", icon: Smartphone },
   { to: "/consultas", label: "Consultas", icon: Search },
   { to: "/lista-precios", label: "Lista de precios", icon: Tag },
   { to: "/infracciones", label: "Infracciones", icon: ShieldAlert },
