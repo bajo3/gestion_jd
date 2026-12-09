@@ -14,7 +14,7 @@ import { color, radius, space } from "@/theme";
 
 /** Fotos guiadas: las mismas vistas que se publican en el catalogo (la primera es la portada). */
 const GUIDE: { label: string; icon: IconName }[] = [
-  { label: "Portada (3/4 frente)", icon: "car-sport-outline" },
+  { label: "Portada", icon: "car-sport-outline" },
   { label: "Trasera", icon: "car-outline" },
   { label: "Lateral", icon: "car-sport-outline" },
   { label: "Interior", icon: "grid-outline" },
@@ -166,7 +166,7 @@ export default function Consignar() {
         </FadeIn>
 
         <Section title={`Fotos (${photoCount}/${GUIDE.length})`}>
-          <T variant="caption" tone="muted">Con buena luz, de día y con el auto limpio. La primera es la portada de la publicación.</T>
+          <T variant="caption" tone="muted">Con buena luz, de día y con el auto limpio. La portada es la foto principal de la publicación: mejor de frente y en diagonal.</T>
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.md }}>
             {GUIDE.map((g, i) => (
               <PhotoSlot
@@ -194,7 +194,7 @@ export default function Consignar() {
           <Field label="Versión (opcional)" value={version} onChangeText={setVersion} placeholder="Ej: Highline 4x4" />
           <Row gap={space.md} style={{ alignItems: "flex-start" }}>
             <View style={{ flex: 1 }}>
-              <Field label="Año" keyboardType="number-pad" maxLength={4} value={anio} onChangeText={(t) => setAnio(t.replace(/\D/g, ""))} placeholder={String(thisYear - 3)} />
+              <Field label="Año" keyboardType="number-pad" maxLength={4} value={anio} onChangeText={(t) => setAnio(t.replace(/\D/g, ""))} placeholder={`Ej: ${thisYear - 4}`} />
             </View>
             <View style={{ flex: 1 }}>
               <Field label="Kilómetros" keyboardType="number-pad" value={kilometros} onChangeText={(t) => setKilometros(t.replace(/\D/g, ""))} placeholder="Ej: 45000" />

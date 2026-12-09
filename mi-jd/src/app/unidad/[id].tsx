@@ -7,7 +7,7 @@ import { api } from "@/lib/api";
 import { catalogTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
 import { useSession } from "@/lib/session";
-import { money } from "@/lib/format";
+import { kmLabel, money } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { AGENCIA, SUCURSALES } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
@@ -141,7 +141,7 @@ export default function Unidad() {
 
   const specs: Spec[] = [
     { icon: "calendar-outline", label: "Año", value: unit.year_label },
-    { icon: "speedometer-outline", label: "Kilómetros", value: unit.km_label },
+    { icon: "speedometer-outline", label: "Kilómetros", value: kmLabel(unit.km_label) },
     { icon: "cog-outline", label: "Caja", value: unit.gearbox },
     { icon: "flame-outline", label: "Combustible", value: unit.fuel },
     { icon: "hardware-chip-outline", label: "Motor", value: unit.displacement },

@@ -8,6 +8,13 @@ export function km(value: number | null | undefined) {
   return value === null || value === undefined ? "" : `${value.toLocaleString("es-AR")} km`;
 }
 
+/** Km como vienen de la lista de precios: "70000" -> "70.000 km"; "0km salon" queda igual. */
+export function kmLabel(value: string | null | undefined) {
+  const v = String(value ?? "").trim();
+  if (/^\d+$|^\d{1,3}(\.\d{3})+$/.test(v)) return km(Number(v.replace(/\./g, "")));
+  return v;
+}
+
 function parse(value: string) {
   return new Date(value.length === 10 ? `${value}T12:00:00` : value);
 }

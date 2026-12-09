@@ -1,0 +1,1 @@
+import"./chunk-CaILmz35.js";import{n as e,t}from"./jsx-runtime-BoScwKQ8.js";import{t as n}from"./utils-aHSDgL8v.js";e();var r=t();function i({className:e,...t}){return(0,r.jsx)(`span`,{className:n(`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold`,e),...t})}export{i as t};

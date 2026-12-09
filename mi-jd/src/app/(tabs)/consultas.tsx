@@ -53,6 +53,12 @@ export default function Consultas() {
           subtitle="Mandanos fotos y te pasamos un valor"
           onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })}
         />
+        <ListRow
+          icon="storefront-outline"
+          title="Dejar mi auto en consignación"
+          subtitle="Lo publicamos en el catálogo de Mi JD"
+          onPress={() => router.push("/consignar")}
+        />
       </ListGroup>
 
       {requests.length ? (
@@ -68,7 +74,7 @@ export default function Consultas() {
               ]}
             />
           ) : null}
-          {list.map((r) => <RequestCard key={r.id} request={r} unread={highlight.has(r.id)} unitTitle={unitTitle(r.price_list_id)} />)}
+          {list.map((r) => <RequestCard key={r.id} request={r} unread={highlight.has(r.id)} unitTitle={r.tipo === "consignacion" ? undefined : unitTitle(r.price_list_id)} />)}
           {!list.length ? <EmptyState icon="file-tray-outline" title={filter === "abiertas" ? "No tenés consultas abiertas" : "Todavía no hay respuestas"} /> : null}
         </Section>
       ) : me ? (

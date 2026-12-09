@@ -73,6 +73,8 @@ export default handler(["POST"], async (request) => {
       mensaje: mensaje || null,
       kilometros: int(input.kilometros),
       fotos,
+      // Solo se manda si hay: asi las demas solicitudes no dependen de la columna nueva.
+      ...(datos ? { datos } : {}),
     },
   });
   const row = rows?.[0];

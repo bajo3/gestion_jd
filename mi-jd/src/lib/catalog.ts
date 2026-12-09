@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { CATALOG_PRICE } from "./config";
-import { money } from "./format";
+import { kmLabel, money } from "./format";
 import type { CatalogItem, Favorite } from "./types";
 
 let cache: CatalogItem[] | null = null;
@@ -84,7 +84,7 @@ export function prices(item: CatalogItem): { main: string; mainLabel: string; se
 
 /** Linea corta de datos: "2021 · 45.000 km · Automática". */
 export function specLine(item: CatalogItem) {
-  const parts = [item.year_label, item.km_label, item.gearbox].filter((v): v is string => Boolean(v && v.trim()));
+  const parts = [item.year_label, kmLabel(item.km_label), item.gearbox].filter((v): v is string => Boolean(v && v.trim()));
   // "0 km" suele venir en el año y en los km: se muestra una vez.
   return parts.filter((v, i) => parts.findIndex((o) => o.replace(/\s/g, "").toLowerCase() === v.replace(/\s/g, "").toLowerCase()) === i).join(" · ");
 }

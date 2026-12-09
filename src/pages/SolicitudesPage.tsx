@@ -69,7 +69,7 @@ function ConsignmentPanel({ request, onSaved }: { request: ClientRequest; onSave
     setPublishing(true);
     setError("");
     try {
-      const price = Number(form.price.replace(/D/g, ""));
+      const price = Number(form.price.replace(/\D/g, ""));
       await approveConsignment(request, { ...form, price: price > 0 ? price : null });
       onSaved();
     } catch (err) {
