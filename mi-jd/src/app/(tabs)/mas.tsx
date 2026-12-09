@@ -1,11 +1,14 @@
-import { Image, Platform, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Platform, Switch, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
 import { AGENCIA } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { authenticate, biometricSupport, isBiometricEnabled, setBiometricEnabled, type BiometricSupport } from "@/lib/biometrics";
+import { toast } from "@/components/Toast";
 import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
-import { space } from "@/theme";
+import { color, space } from "@/theme";
 
 async function logout(signOut: () => Promise<void>) {
   if (Platform.OS !== "web") {
@@ -13,6 +16,49 @@ async function logout(signOut: () => Promise<void>) {
     await unregisterPush().catch(() => undefined);
   }
   await signOut();
+}
+
+/** Activar o desactivar la entrada con huella / Face ID (solo si el celular la tiene configurada). */
+function BiometricRow() {
+  const [support, setSupport] = useState<BiometricSupport | null>(null);
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    void Promise.all([biometricSupport(), isBiometricEnabled()]).then(([s, enabled]) => {
+      setSupport(s);
+      setOn(enabled);
+    });
+  }, []);
+
+  if (!support?.available) return null;
+
+  async function toggle(next: boolean) {
+    // Para activarla se confirma con la huella, asi queda claro que anda en este celular.
+    if (next && !(await authenticate(`Confirmá tu ${support!.label}`))) return;
+    await setBiometricEnabled(next);
+    setOn(next);
+    toast(next ? `Vas a entrar con tu ${support!.label}.` : `Ya no se pide la ${support!.label} al entrar.`);
+  }
+
+  const title = `Entrar con ${support.label}`;
+  return (
+    <ListRow
+      icon={support.icon}
+      title={title}
+      subtitle="Se pide al abrir la app"
+      chevron={false}
+      onPress={() => void toggle(!on)}
+      right={
+        <Switch
+          value={on}
+          onValueChange={(v) => void toggle(v)}
+          trackColor={{ false: color.line, true: color.brand }}
+          thumbColor={color.onBrand}
+          accessibilityLabel={title}
+        />
+      }
+    />
+  );
 }
 
 export default function Cuenta() {
@@ -53,6 +99,7 @@ export default function Cuenta() {
 
       <Section title="Seguridad">
         <ListGroup>
+          <BiometricRow />
           <ListRow icon="key-outline" title="Cambiar contraseña" onPress={() => router.push("/password")} />
           <ListRow icon="log-out-outline" iconTone="danger" title="Cerrar sesión" chevron={false} onPress={() => void logout(signOut)} />
         </ListGroup>
