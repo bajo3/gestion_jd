@@ -14,6 +14,7 @@ import { BarlowSemiCondensed_800ExtraBold } from "@expo-google-fonts/barlow-semi
 import { SessionProvider, useSession } from "@/lib/session";
 import { Loading } from "@/components/ui";
 import { ToastHost } from "@/components/Toast";
+import { BiometricLock } from "@/components/BiometricLock";
 import { color, font } from "@/theme";
 
 function useNotifications(signedIn: boolean) {
@@ -88,6 +89,7 @@ export default function RootLayout() {
         {fontsLoaded || fontError ? (
           <View style={{ flex: 1, backgroundColor: color.bg }}>
             <RootStack />
+            <BiometricLock />
             <ToastHost />
           </View>
         ) : (

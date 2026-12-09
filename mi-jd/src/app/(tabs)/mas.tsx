@@ -1,11 +1,15 @@
-import { Image, Platform, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Platform, Switch, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
 import { AGENCIA } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { authenticate, biometricSupport, isBiometricEnabled, markOffered, setBiometricEnabled, type Biometric } from "@/lib/biometric";
+import { haptic } from "@/lib/haptics";
+import { toast } from "@/components/Toast";
 import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
-import { space } from "@/theme";
+import { color, space } from "@/theme";
 
 async function logout(signOut: () => Promise<void>) {
   if (Platform.OS !== "web") {
@@ -15,8 +19,31 @@ async function logout(signOut: () => Promise<void>) {
   await signOut();
 }
 
+/** Huella / Face ID: solo aparece si el celular la tiene configurada. */
+function useBiometricSetting() {
+  const [bio, setBio] = useState<Biometric | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void Promise.all([biometricSupport(), isBiometricEnabled()]).then(([support, enabled]) => {
+      setBio(support);
+      setOn(enabled);
+    });
+  }, []);
+  async function toggle(next: boolean) {
+    if (!bio) return;
+    if (next && !(await authenticate(`Confirmá tu ${bio.name}`))) return;
+    await setBiometricEnabled(next);
+    await markOffered();
+    setOn(next);
+    haptic.success();
+    toast(next ? `Listo: al abrir Mi JD te vamos a pedir tu ${bio.name}.` : `Ya no te pedimos la ${bio.name} para entrar.`);
+  }
+  return { bio, on, toggle };
+}
+
 export default function Cuenta() {
   const { me, signOut, unread } = useSession();
+  const biometric = useBiometricSetting();
   const client = me?.client;
   const favorites = me?.favorites.length ?? 0;
   const contact = [client?.celular || client?.telefono, client?.email].filter(Boolean).join(" · ");
@@ -53,6 +80,24 @@ export default function Cuenta() {
 
       <Section title="Seguridad">
         <ListGroup>
+          {biometric.bio ? (
+            <ListRow
+              icon={biometric.bio.icon}
+              title={`Entrar con ${biometric.bio.name}`}
+              subtitle="Te la pedimos al abrir la app"
+              onPress={() => void biometric.toggle(!biometric.on)}
+              chevron={false}
+              right={
+                <Switch
+                  value={biometric.on}
+                  onValueChange={(next) => void biometric.toggle(next)}
+                  trackColor={{ true: color.brand, false: color.line }}
+                  thumbColor={color.onBrand}
+                  accessibilityLabel={`Entrar con ${biometric.bio.name}`}
+                />
+              }
+            />
+          ) : null}
           <ListRow icon="key-outline" title="Cambiar contraseña" onPress={() => router.push("/password")} />
           <ListRow icon="log-out-outline" iconTone="danger" title="Cerrar sesión" chevron={false} onPress={() => void logout(signOut)} />
         </ListGroup>
