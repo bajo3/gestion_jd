@@ -51,7 +51,8 @@ function RootStack() {
         headerBackButtonDisplayMode: "minimal",
       }}
     >
-      <Stack.Protected guard={signedIn}>
+      {/* Sin sesion, cualquier pantalla protegida (incluida la de inicio) lleva al login. */}
+      <Stack.Protected guard={signedIn} redirectTo="/ingresar">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="registro" options={{ title: "Cargar en la libreta", presentation: "modal" }} />
         <Stack.Screen name="nueva-consulta" options={{ title: "Nueva consulta", presentation: "modal" }} />
