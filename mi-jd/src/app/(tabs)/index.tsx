@@ -1,32 +1,42 @@
 import { useMemo } from "react";
-import { FlatList, Image, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSession } from "@/lib/session";
-import { currentKm, remindersFor } from "@/lib/reminders";
+import { currentKm, remindersFor, serviceStatus } from "@/lib/reminders";
 import { useCatalog, isNew } from "@/lib/catalog";
-import { greeting, km, relative, REQUEST_LABELS, vehicleName } from "@/lib/format";
+import { dateShort, greeting, km, relative, REQUEST_LABELS, vehicleName } from "@/lib/format";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { ReminderCard } from "@/components/ReminderCard";
 import { VehiclePicker } from "@/components/VehiclePicker";
-import { ServiceProgress } from "@/components/ServiceProgress";
+import { ServiceRing } from "@/components/ServiceRing";
+import { CarStats } from "@/components/CarStats";
+import { Glow } from "@/components/Glow";
 import { CatalogMini } from "@/components/CatalogCard";
 import { Plate } from "@/components/Plate";
-import { EmptyState, IconButton, ListGroup, ListRow, Notice, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
-import { FadeIn } from "@/components/motion";
+import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
+import { FadeIn, PressScale } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.quick, pressed && { opacity: 0.7 }]}>
-      <View style={styles.quickIcon}>
-        <Ionicons name={icon} size={22} color={color.accent} />
-      </View>
+    <View style={styles.quick}>
+      <PressScale label={label} onPress={onPress} scaleTo={0.92}>
+        <LinearGradient colors={["#24161B", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quickIcon}>
+          <Ionicons name={icon} size={23} color={color.accent} />
+        </LinearGradient>
+      </PressScale>
       <T variant="caption" center numberOfLines={2}>{label}</T>
-    </Pressable>
+    </View>
   );
 }
+
+const PILL = {
+  ok: { label: "AL DÍA", tone: "success" },
+  pronto: { label: "SE ACERCA", tone: "warning" },
+  vencido: { label: "VENCIDO", tone: "danger" },
+} as const;
 
 export default function Inicio() {
   const { me, vehicle, loading, error, refresh, unread } = useSession();
@@ -44,6 +54,8 @@ export default function Inicio() {
   }, [catalog.items]);
   const anyNew = fresh.some(isNew);
   const kmNow = vehicle ? currentKm(vehicle) : null;
+  const status = vehicle ? serviceStatus(vehicle) : null;
+  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? `${status.dueKm.toLocaleString("es-AR")} km` : ""].filter(Boolean).join(" o ") : "";
 
   return (
     <Screen refreshing={loading} onRefresh={() => void Promise.all([refresh(), catalog.reload()])}>
@@ -65,20 +77,45 @@ export default function Inicio() {
       <VehiclePicker />
 
       {vehicle ? (
-        <FadeIn delay={80}>
-        <Pressable onPress={() => router.navigate("/(tabs)/auto")} accessibilityRole="button" accessibilityLabel="Ver mi auto" style={({ pressed }) => pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }}>
-        <LinearGradient colors={["#3A0E1C", "#1C1218", color.surface]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.hero}>
-          <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T variant="micro" tone="faint">TU AUTO</T>
-              <T variant="headline" numberOfLines={2}>{vehicleName(vehicle)}</T>
-              {kmNow ? <T tone="muted">{km(kmNow)}</T> : null}
-            </View>
-            {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
-          </Row>
-          <ServiceProgress vehicle={vehicle} />
-        </LinearGradient>
-        </Pressable>
+        <FadeIn delay={80} style={{ gap: space.md }}>
+          <PressScale label="Ver mi auto" onPress={() => router.navigate("/(tabs)/auto")} scaleTo={0.985}>
+            <LinearGradient colors={["#3A0E1C", "#1C1218", color.surface]} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.hero}>
+              <Glow size={340} style={{ top: -190, right: -150 }} />
+              <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <T variant="micro" tone="faint">TU AUTO</T>
+                  <T variant="headline" numberOfLines={2}>{vehicleName(vehicle)}</T>
+                  {kmNow ? <T tone="muted">{km(kmNow)}</T> : null}
+                </View>
+                {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
+              </Row>
+              {status ? (
+                <Row gap={space.lg} style={{ alignItems: "center" }}>
+                  <ServiceRing status={status} size={118} />
+                  <View style={{ flex: 1, gap: space.xs, alignItems: "flex-start" }}>
+                    <Pill label={PILL[status.level].label} tone={PILL[status.level].tone} />
+                    <T variant="label" tone="muted">{status.title}</T>
+                    <T variant="label">{status.detail}</T>
+                    <T variant="caption" tone="faint">Hasta el {due}</T>
+                  </View>
+                </Row>
+              ) : null}
+              {status && status.level !== "ok" ? (
+                <Button
+                  size="md"
+                  icon="calendar-outline"
+                  title="Pedir turno para el service"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/nueva-consulta",
+                      params: { tipo: "postventa", mensaje: `Quiero pedir turno para el service${kmNow ? ` (tengo ${km(kmNow)})` : ""}.` },
+                    })
+                  }
+                />
+              ) : null}
+            </LinearGradient>
+          </PressScale>
+          <CarStats vehicle={vehicle} />
         </FadeIn>
       ) : me ? (
         <EmptyState
@@ -104,12 +141,7 @@ export default function Inicio() {
       </FadeIn>
 
       <FadeIn delay={200}>
-        <Pressable
-          onPress={() => router.push("/consignar")}
-          accessibilityRole="button"
-          accessibilityLabel="Dejar mi auto en consignación"
-          style={({ pressed }) => pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }}
-        >
+        <PressScale label="Dejar mi auto en consignación" onPress={() => router.push("/consignar")} scaleTo={0.98}>
           <LinearGradient colors={[color.brandSoft, color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.consign}>
             <View style={styles.consignIcon}>
               <Ionicons name="storefront-outline" size={22} color={color.onBrand} />
@@ -120,7 +152,7 @@ export default function Inicio() {
             </View>
             <Ionicons name="chevron-forward" size={20} color={color.textMuted} />
           </LinearGradient>
-        </Pressable>
+        </PressScale>
       </FadeIn>
 
       {reminders.length ? (
@@ -193,12 +225,12 @@ export default function Inicio() {
 
 const styles = StyleSheet.create({
   logo: { width: 124, height: 36 },
-  hero: { borderRadius: radius.lg, padding: space.xl, gap: space.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.28)" },
+  hero: { borderRadius: radius.lg + 4, padding: space.xl, gap: space.xl, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.32)" },
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.brand, borderWidth: 2, borderColor: color.elevated },
   inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
   consign: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: color.brandGlow },
   consignIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
   quickRow: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   quick: { flex: 1, alignItems: "center", gap: space.sm, maxWidth: 96 },
-  quickIcon: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" },
+  quickIcon: { width: 58, height: 58, borderRadius: radius.lg + 2, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(242,61,109,0.22)" },
 });

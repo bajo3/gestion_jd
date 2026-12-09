@@ -55,7 +55,9 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
-    throw new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
+    const err = new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
+    err.detail = detail;
+    throw err;
   }
   if (response.status === 204) return null;
   const textBody = await response.text();
@@ -238,6 +240,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   service_km: 10000,
   service_meses: 12,
   precio_catalogo: "ambos",
+  apk_url: "",
 });
 
 const PRICE_MODES = ["contado", "lista", "ambos"];
@@ -270,6 +273,7 @@ export function normalizeConfig(raw) {
     service_km: positive(data.service_km, DEFAULT_CONFIG.service_km),
     service_meses: positive(data.service_meses, DEFAULT_CONFIG.service_meses),
     precio_catalogo: PRICE_MODES.includes(data.precio_catalogo) ? data.precio_catalogo : DEFAULT_CONFIG.precio_catalogo,
+    apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim().slice(0, 500) : "",
   };
 }
 
@@ -317,6 +321,18 @@ export async function uploadPhoto(clientId, dataUrl) {
     throw new HttpError(502, "No pudimos subir la foto. Proba de nuevo.");
   }
   return path;
+}
+
+/** Borra fotos subidas que quedaron sin solicitud (si fallo el alta). No tira error. */
+export async function removePhotos(paths) {
+  const list = (paths || []).filter(Boolean);
+  if (!list.length) return;
+  const { supabaseUrl } = getConfig();
+  await fetch(`${supabaseUrl}/storage/v1/object/${BUCKET}`, {
+    method: "DELETE",
+    headers: serviceHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ prefixes: list }),
+  }).catch((err) => console.error("[mi-jd] limpiar fotos", err));
 }
 
 /** Links firmados (1 hora) para paths del bucket. Devuelve { [path]: url }. */

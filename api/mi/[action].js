@@ -1,6 +1,7 @@
 // Endpoints de la app Mi JD: /api/mi/<accion>. Un solo archivo = una sola funcion de Vercel.
 // La logica de cada accion esta en api/_mi/ (Vercel no publica carpetas que empiezan con _).
 import activar from "../_mi/activar.js";
+import app from "../_mi/app.js";
 import aviso from "../_mi/aviso.js";
 import catalogo from "../_mi/catalogo.js";
 import favoritos from "../_mi/favoritos.js";
@@ -11,7 +12,7 @@ import password from "../_mi/password.js";
 import push from "../_mi/push.js";
 import solicitudes from "../_mi/solicitudes.js";
 
-const ACTIONS = { activar, aviso, catalogo, favoritos, libreta, login, me, password, push, solicitudes };
+const ACTIONS = { activar, app, aviso, catalogo, favoritos, libreta, login, me, password, push, solicitudes };
 
 export default async function handler(request, response) {
   const action = String(request.query?.action || "");

@@ -266,32 +266,49 @@ export type ConsignmentApproval = {
  * a esa unidad. El cliente recibe la respuesta por push.
  */
 export async function approveConsignment(request: ClientRequest, input: ConsignmentApproval) {
-  if (request.price_list_id) throw new Error("Esta consignación ya está publicada.");
   if (!input.brand.trim() || !input.unit.trim()) throw new Error("Completá marca y modelo.");
-  const created = await createPriceListItem({
-    ...emptyPriceListItem(input.brand.trim().toUpperCase()),
-    unit: input.unit.trim(),
-    version: input.version.trim(),
-    yearLabel: input.yearLabel.trim(),
-    kmLabel: input.kmLabel.trim(),
-    color: input.color.trim(),
-    fuel: input.fuel.trim(),
-    gearbox: input.gearbox.trim(),
-    cashPrice: input.price,
-    currency: input.currency,
-    controlMark: "Disponible",
-    isPublic: true,
-    sortOrder: 9999,
-  });
-  if (!created.persisted) throw new Error("No se pudo crear la unidad en la base. Probá de nuevo.");
+  const db = client();
+  // Se relee la solicitud: si otra pestaña (u otro vendedor) ya la publico, no se duplica.
+  const fresh = await db.from("gestion_jd_client_requests").select("price_list_id").eq("id", request.id).maybeSingle();
+  if (fresh.error) throw new Error(fresh.error.message);
+  if (request.price_list_id || fresh.data?.price_list_id) throw new Error("Esta consignación ya está publicada. Tocá Actualizar.");
+
   const photos = (request.fotos ?? []).map(requestPhotoUrl).filter(Boolean);
-  if (photos.length) await updatePriceListPhotos(created.item.id, photos);
+  // La portada de la unidad es la primera foto del cliente y se guarda junto con el alta. Si un intento
+  // anterior creo la unidad y fallo despues, se la encuentra por esa foto y se reusa en vez de crear otra.
+  let unitId: string | null = null;
+  if (photos[0]) {
+    const previous = await db.from("gestion_jd_lista_precios").select("id").eq("photo_url", photos[0]).limit(1);
+    if (previous.error) throw new Error(previous.error.message);
+    unitId = previous.data?.[0]?.id ? String(previous.data[0].id) : null;
+  }
+  if (!unitId) {
+    const created = await createPriceListItem({
+      ...emptyPriceListItem(input.brand.trim().toUpperCase()),
+      unit: input.unit.trim(),
+      version: input.version.trim(),
+      yearLabel: input.yearLabel.trim(),
+      kmLabel: input.kmLabel.trim(),
+      color: input.color.trim(),
+      fuel: input.fuel.trim(),
+      gearbox: input.gearbox.trim(),
+      cashPrice: input.price,
+      currency: input.currency,
+      controlMark: "Disponible",
+      photoUrl: photos[0] ?? "",
+      isPublic: true,
+      sortOrder: 9999,
+    });
+    if (!created.persisted) throw new Error("No se pudo crear la unidad en la base. Probá de nuevo.");
+    unitId = created.item.id;
+  }
+  if (photos.length) await updatePriceListPhotos(unitId, photos);
   await updateClientRequest(request.id, {
     estado: "resuelta",
-    price_list_id: created.item.id,
+    price_list_id: unitId,
     respuesta: input.respuesta.trim() || "¡Listo! Tu auto ya está publicado en el catálogo de Mi JD.",
   });
-  return created;
+  return { unitId };
 }
 
 export const REQUEST_STATE_LABELS: Record<ClientRequestState, string> = {
@@ -498,6 +515,7 @@ export function normalizeMiJdConfig(raw: unknown): MiJdConfig {
     precio_catalogo: prices.includes(data.precio_catalogo as MiJdCatalogPrice)
       ? (data.precio_catalogo as MiJdCatalogPrice)
       : DEFAULT_MI_JD_CONFIG.precio_catalogo,
+    apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim() : "",
     respuestas: (Array.isArray(data.respuestas) ? data.respuestas : [])
       .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>) : {}))
       .map((r) => ({

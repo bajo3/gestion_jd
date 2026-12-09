@@ -21,6 +21,7 @@ type Form = {
   service_km: string;
   service_meses: string;
   precio_catalogo: MiJdCatalogPrice;
+  apk_url: string;
   respuestas: MiJdQuickReply[];
 };
 
@@ -33,6 +34,7 @@ function toForm(config: MiJdConfig): Form {
     service_km: String(config.service_km),
     service_meses: String(config.service_meses),
     precio_catalogo: config.precio_catalogo,
+    apk_url: config.apk_url,
     respuestas: config.respuestas.map((r) => ({ ...r })),
   };
 }
@@ -52,6 +54,7 @@ function fromForm(form: Form): MiJdConfig {
     service_km: Number(form.service_km.replace(/\D/g, "")) || DEFAULT_MI_JD_CONFIG.service_km,
     service_meses: Number(form.service_meses.replace(/\D/g, "")) || DEFAULT_MI_JD_CONFIG.service_meses,
     precio_catalogo: form.precio_catalogo,
+    apk_url: form.apk_url.trim(),
     respuestas: form.respuestas
       .map((r) => ({ titulo: r.titulo.trim(), texto: r.texto.trim(), tipo: r.tipo }))
       .filter((r) => r.titulo && r.texto),
@@ -210,7 +213,7 @@ export function ConfigTab() {
   const current = fromForm(form);
   const dirty = JSON.stringify(current) !== saved;
   const waProblem = whatsappProblem(form.whatsapp);
-  const invalid = Boolean(waProblem) || form.sucursales.some((s) => badMapLink(s.mapa));
+  const invalid = Boolean(waProblem) || form.sucursales.some((s) => badMapLink(s.mapa)) || badMapLink(form.apk_url);
 
   async function save() {
     setSaving(true);
@@ -260,6 +263,10 @@ export function ConfigTab() {
           <p className={waProblem ? "text-xs text-red-600" : "text-xs text-slate-500"}>
             {waProblem || "Con 549 + característica sin 0 + número sin 15. Ej: 5492494123456. Vacío: la app no muestra los botones de WhatsApp."}
           </p>
+          <FormField className="w-full" label="Link de descarga para Android" hint='Va en el botón "Descargar" del link de activación que reciben los clientes. Pegá el link del APK (Expo) o de Google Play.'>
+            <Input value={form.apk_url} onChange={(e) => set("apk_url", e.target.value)} placeholder="https://expo.dev/artifacts/eas/….apk" />
+            {badMapLink(form.apk_url) ? <span className="text-xs font-normal text-red-600">Tiene que empezar con https://</span> : null}
+          </FormField>
         </CardContent>
       </Card>
 

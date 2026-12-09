@@ -118,6 +118,12 @@ export type ServiceStatus = {
   detail: string;
   dueDate: string;
   dueKm: number | null;
+  /** Km que faltan (negativo si se paso); null si no hay km de referencia. */
+  kmLeft: number | null;
+  /** Dias que faltan (negativo si vencio). */
+  days: number;
+  /** Lo que esta mas cerca: los km o el tiempo. */
+  by: "km" | "time";
 };
 
 function plural(n: number, one: string, many: string) {
@@ -155,5 +161,8 @@ export function serviceStatus(vehicle: Vehicle): ServiceStatus | null {
     detail,
     dueDate: next.dueDate,
     dueKm: next.dueKm,
+    kmLeft,
+    days,
+    by: kmLeft !== null && byKm >= byTime ? "km" : "time",
   };
 }

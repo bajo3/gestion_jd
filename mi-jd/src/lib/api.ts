@@ -56,6 +56,7 @@ async function call<T>(path: string, init: { method?: string; body?: unknown } =
   const data = await response.json().catch(() => ({ ok: false, error: "Respuesta inválida del servidor." }));
   if (!response.ok || !data.ok) {
     if (response.status === 401 && token) await setToken(null);
+    if (response.status === 413) throw new ApiError(413, "Las fotos pesan demasiado. Probá sacando alguna y mandalo de nuevo.");
     throw new ApiError(response.status, data.error || "Ocurrió un error.");
   }
   return data as T;

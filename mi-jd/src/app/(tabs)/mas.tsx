@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Image, Platform, Switch, View } from "react-native";
+import { Image, Platform, Share, StyleSheet, Switch, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
@@ -8,8 +10,9 @@ import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { authenticate, biometricSupport, isBiometricEnabled, markOffered, setBiometricEnabled, type Biometric } from "@/lib/biometric";
 import { haptic } from "@/lib/haptics";
 import { toast } from "@/components/Toast";
+import { PressScale } from "@/components/motion";
 import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
-import { color, space } from "@/theme";
+import { color, radius, space } from "@/theme";
 
 async function logout(signOut: () => Promise<void>) {
   if (Platform.OS !== "web") {
@@ -41,6 +44,23 @@ function useBiometricSetting() {
   return { bio, on, toggle };
 }
 
+/** Mensaje para recomendar la agencia; si hay WhatsApp, va el link directo. */
+async function recommend(name: string) {
+  const first = name.split(/\s+/)[0] ?? "";
+  const wa = AGENCIA.whatsapp ? `https://wa.me/${AGENCIA.whatsapp}?text=${encodeURIComponent(`Hola, vengo recomendado por ${first || "un cliente"}.`)}` : "";
+  const message = [
+    `Te recomiendo ${AGENCIA.nombre}: compré mi auto ahí y lo sigo todo desde su app, Mi JD.`,
+    wa ? `Si estás buscando auto, escribiles: ${wa}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const result = await Share.share({ message }).catch(() => null);
+  if (result?.action === Share.sharedAction) {
+    haptic.success();
+    toast("¡Gracias por recomendarnos!");
+  }
+}
+
 export default function Cuenta() {
   const { me, signOut, unread } = useSession();
   const biometric = useBiometricSetting();
@@ -58,6 +78,19 @@ export default function Cuenta() {
           {contact ? <T variant="caption" tone="faint" numberOfLines={1}>{contact}</T> : null}
         </View>
       </Row>
+
+      <PressScale label="Recomendá Jesús Díaz" onPress={() => void recommend(client?.nombre ?? "")} scaleTo={0.98}>
+        <LinearGradient colors={["#43101F", "#1F1218", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.recommend}>
+          <View style={styles.recommendIcon}>
+            <Ionicons name="gift-outline" size={22} color={color.onBrand} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="bodyStrong">¿Conocés a alguien que busca auto?</T>
+            <T variant="caption" tone="muted">Recomendanos con un mensaje. Le llega el WhatsApp de la agencia.</T>
+          </View>
+          <Ionicons name="share-social-outline" size={20} color={color.accent} />
+        </LinearGradient>
+      </PressScale>
 
       <Section title="Lo tuyo">
         <ListGroup>
@@ -110,3 +143,16 @@ export default function Cuenta() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  recommend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.brandGlow,
+  },
+  recommendIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
+});

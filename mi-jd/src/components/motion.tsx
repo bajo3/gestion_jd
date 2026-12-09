@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated, Easing, Image, Platform, View, type StyleProp, type ViewStyle } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { haptic } from "@/lib/haptics";
 import { color, motion } from "@/theme";
 
 const native = Platform.OS !== "web";
@@ -81,5 +82,72 @@ export function BrandSplash() {
         <Image source={require("../../assets/logo-dark.png")} style={{ width: 220, height: 64 }} resizeMode="contain" accessibilityLabel="Jesús Díaz Automotores" />
       </Animated.View>
     </View>
+  );
+}
+
+/** Se achica apenas al tocar y vuelve con resorte; vibra suave al soltar. Para tarjetas y accesos. */
+export function PressScale({
+  children,
+  onPress,
+  style,
+  label,
+  scaleTo = 0.97,
+}: {
+  children: ReactNode;
+  onPress: () => void;
+  style?: StyleProp<ViewStyle>;
+  label: string;
+  scaleTo?: number;
+}) {
+  const scale = useRef(new Animated.Value(1)).current;
+  const to = (v: number) => Animated.spring(scale, { toValue: v, speed: 40, bounciness: v === 1 ? 8 : 0, useNativeDriver: native }).start();
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      onPressIn={() => to(scaleTo)}
+      onPressOut={() => to(1)}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+/** Numero que cuenta desde 0 hasta value al aparecer. */
+export function CountUp({
+  value,
+  format = (n: number) => n.toLocaleString("es-AR"),
+  style,
+  duration = 900,
+}: {
+  value: number;
+  format?: (n: number) => string;
+  style?: StyleProp<TextStyle>;
+  duration?: number;
+}) {
+  const reduce = useReducedMotion();
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (reduce) {
+      setShown(value);
+      return;
+    }
+    const anim = new Animated.Value(0);
+    const sub = anim.addListener(({ value: v }) => setShown(Math.round(v)));
+    const run = Animated.timing(anim, { toValue: value, duration, delay: 200, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    run.start();
+    return () => {
+      run.stop();
+      anim.removeListener(sub);
+    };
+  }, [value, duration, reduce]);
+  return (
+    <Text style={style} maxFontSizeMultiplier={1.2}>
+      {format(shown)}
+    </Text>
   );
 }

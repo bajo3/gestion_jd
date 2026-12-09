@@ -13,6 +13,7 @@ import { AGENCIA, SUCURSALES } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import type { CatalogItem } from "@/lib/types";
 import { Gallery } from "@/components/Gallery";
+import { VisitSheet } from "@/components/VisitSheet";
 import { CatalogMini, PhotoBadge } from "@/components/CatalogCard";
 import { toast } from "@/components/Toast";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Row, Section, Skeleton, StickyBar, Surface, T, type IconName } from "@/components/ui";
@@ -66,6 +67,7 @@ export default function Unidad() {
   const { isFavorite, favoriteOf, toggle } = useFavorites();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const [visit, setVisit] = useState(false);
   const item = items.find((i) => i.id === id);
   const similar = useMemo(() => (item ? similarTo(item, items) : []), [item, items]);
 
@@ -121,6 +123,14 @@ export default function Unidad() {
     const p = prices(target);
     const lines = [`${catalogTitle(target)}${target.year_label ? ` ${target.year_label}` : ""}`, target.version, p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
     await Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => undefined);
+  }
+
+  async function requestVisit(mensaje: string) {
+    await api.addRequest({ tipo: "consulta_unidad", price_list_id: unit.id, mensaje });
+    haptic.success();
+    setVisit(false);
+    toast("¡Listo! Te confirmamos el horario.");
+    await refresh();
   }
 
   async function interested() {
@@ -190,6 +200,7 @@ export default function Unidad() {
           <SpecGrid specs={specs} />
 
           <ListGroup>
+            <ListRow icon="calendar-outline" iconTone="accent" title="Agendá una visita" subtitle="Vení a verla o hacé un test drive" onPress={() => setVisit(true)} />
             <ListRow
               icon="swap-horizontal"
               title="Entregá tu usado"
@@ -201,7 +212,7 @@ export default function Unidad() {
             ) : (
               <ListRow icon="heart" iconTone="accent" title="Está en tus favoritos" subtitle="Te avisamos si baja de precio" onPress={() => router.push("/favoritos")} />
             )}
-            {SUCURSALES.length ? <ListRow icon="location-outline" title="Vení a verla" subtitle="Direcciones y horarios" onPress={() => router.push("/sucursales")} /> : null}
+            {SUCURSALES.length ? <ListRow icon="location-outline" title="Dónde está" subtitle="Direcciones y horarios" onPress={() => router.push("/sucursales")} /> : null}
           </ListGroup>
 
           <Notice>{error}</Notice>
@@ -237,6 +248,7 @@ export default function Unidad() {
         </Animated.Text>
       </Animated.View>
       {top}
+      <VisitSheet visible={visit} onClose={() => setVisit(false)} unit={`${title}${unit.year_label ? ` ${unit.year_label}` : ""}`} onSend={requestVisit} />
       <StickyBar>
         {canWhatsApp() ? (
           <Button
