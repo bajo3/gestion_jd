@@ -21,13 +21,15 @@ function isDataUrl(url?: string) {
 type VehicleFilesProps = {
   files: VehicleFile[];
   onDelete?: (file: VehicleFile) => void | Promise<void>;
+  /** Si viene, muestra el switch "Lo ve el cliente en Mi JD". */
+  onToggleVisible?: (file: VehicleFile, visible: boolean) => void | Promise<void>;
   /** Boton u otra accion a la derecha del titulo. */
   headerAction?: ReactNode;
   /** Contenido extra entre el titulo y la lista (por ejemplo, el formulario para adjuntar). */
   children?: ReactNode;
 };
 
-export function VehicleFiles({ files, onDelete, headerAction, children }: VehicleFilesProps) {
+export function VehicleFiles({ files, onDelete, onToggleVisible, headerAction, children }: VehicleFilesProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [resolvedUrls, setResolvedUrls] = useState<Record<string, string>>({});
 
@@ -118,6 +120,17 @@ export function VehicleFiles({ files, onDelete, headerAction, children }: Vehicl
                           {formatDateTime(file.createdAt)}
                         </p>
                         {file.notes ? <p className="mt-0.5 text-xs text-slate-600">{file.notes}</p> : null}
+                        {onToggleVisible ? (
+                          <label className="mt-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-600">
+                            <input
+                              type="checkbox"
+                              className="h-3.5 w-3.5 accent-fuchsia-600"
+                              checked={Boolean(file.visibleToClient)}
+                              onChange={(event) => void onToggleVisible(file, event.target.checked)}
+                            />
+                            Lo ve el cliente en Mi JD
+                          </label>
+                        ) : null}
                       </div>
                     </div>
 

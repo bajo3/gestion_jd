@@ -26,6 +26,7 @@ import type { Vehicle } from "@/types/vehicles";
 import type { DateroFormValues } from "@/types/forms";
 import { emptySalesDocumentValues, type OperacionFinalizadaValues } from "@/types/salesDocuments";
 import { DocumentContextBar, DocumentPage, FormGrid } from "./documentUtils";
+import { MiJdAccessCard } from "@/components/mijd/MiJdAccessCard";
 
 const initialState: OperacionFinalizadaValues = emptySalesDocumentValues;
 
@@ -333,6 +334,16 @@ export function OperacionFinalizadaPage() {
         <Button variant="ghost" onClick={() => void generateOperacionFinalizadaPdf(values)}>Descargar PDF</Button>
         <Button className="px-6 py-3 text-base" disabled={loading || finalized} onClick={() => void finalize()}>{loading ? "Finalizando…" : finalized ? <><CheckCircle2 className="mr-2 h-4 w-4" />Venta finalizada</> : "Finalizar venta"}</Button>
       </div>
+
+      {(finalized || flow.operation?.status === "finalizada") && (ids?.clientId || flow.client?.id) ? (
+        <MiJdAccessCard
+          variant="entrega"
+          clientId={(ids?.clientId || flow.client?.id) as string}
+          clientName={values.nombre || flow.client?.nombre || ""}
+          dni={values.dni || flow.client?.dni || ""}
+          phone={values.telefono || flow.client?.celular || flow.client?.telefono || ""}
+        />
+      ) : null}
     </DocumentPage>
   );
 }

@@ -1,0 +1,185 @@
+// Pruebas de los endpoints de Mi JD con un Supabase falso en memoria.
+// node --test tests/
+import { test, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+
+process.env.SUPABASE_URL = "http://fake";
+process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
+process.env.MI_JD_SESSION_SECRET = "secret-de-prueba";
+
+const { default: route } = await import("../api/mi/[action].js");
+
+let tables;
+const CLIENT = "11111111-1111-1111-1111-111111111111";
+const OTHER = "22222222-2222-2222-2222-222222222222";
+const VEH = "33333333-3333-3333-3333-333333333333";
+const VEH2 = "44444444-4444-4444-4444-444444444444";
+
+function seed(code = "123456") {
+  tables = {
+    gestion_jd_clients: [
+      { id: CLIENT, dni: "30.123.456", dni_normalized: "30123456", nombre: "Juan" },
+      { id: OTHER, dni: "1", dni_normalized: "99999999", nombre: "Otro" },
+    ],
+    gestion_jd_client_accounts: [{
+      client_id: CLIENT, password_hash: null, activated_at: null, session_version: 1, failed_attempts: 0, locked_until: null,
+      activation_code_hash: createHash("sha256").update(`${CLIENT}:${code}`).digest("hex"),
+      activation_expires_at: new Date(Date.now() + 86400000).toISOString(),
+    }],
+    gestion_jd_operations: [
+      { client_id: CLIENT, status: "finalizada", vehicle_id: VEH, fecha: "2026-01-10", data: {} },
+      { client_id: OTHER, status: "finalizada", vehicle_id: VEH2, fecha: "2026-01-10", data: {} },
+    ],
+    gestion_jd_vehicles: [{ id: VEH, brand: "VW", model: "Amarok", kilometers: 1000 }, { id: VEH2, brand: "Fiat" }],
+    gestion_jd_service_records: [],
+    vehicle_documents: [{ id: "d1", vehicle_id: VEH, file_name: "titulo.pdf", visible_cliente: true }, { id: "d2", vehicle_id: VEH, file_name: "interno", visible_cliente: false }],
+    gestion_jd_client_requests: [],
+    gestion_jd_favorites: [],
+    gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }],
+    gestion_jd_client_push_tokens: [],
+  };
+}
+
+function parseValue(v) {
+  if (v === "null") return null;
+  if (v === "true") return true;
+  return v;
+}
+
+function match(row, params) {
+  for (const [key, raw] of params) {
+    if (["select", "order", "limit", "on_conflict"].includes(key)) continue;
+    const [op, ...rest] = raw.split(".");
+    const val = rest.join(".");
+    const cell = row[key];
+    if (op === "eq" && String(cell) !== val) return false;
+    if (op === "is" && (cell ?? null) !== parseValue(val)) return false;
+    if (op === "not" && val === "is.null" && cell == null) return false;
+    if (op === "in") {
+      const list = val.slice(1, -1).split(",").map((s) => s.replace(/^"|"$/g, ""));
+      if (!list.includes(String(cell))) return false;
+    }
+  }
+  return true;
+}
+
+globalThis.fetch = async (url, init = {}) => {
+  const u = new URL(url);
+  const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
+  if (u.pathname.startsWith("/storage/")) return json([]);
+  const table = u.pathname.replace("/rest/v1/", "");
+  const rows = tables[table];
+  if (!rows) return json({ message: `no table ${table}` }, 404);
+  const params = [...u.searchParams.entries()];
+  const method = init.method || "GET";
+  if (method === "GET") return json(rows.filter((r) => match(r, params)));
+  if (method === "PATCH") {
+    const patch = JSON.parse(init.body);
+    rows.filter((r) => match(r, params)).forEach((r) => Object.assign(r, patch));
+    return new Response(null, { status: 204 });
+  }
+  if (method === "DELETE") {
+    tables[table] = rows.filter((r) => !match(r, params));
+    return new Response(null, { status: 204 });
+  }
+  if (method === "POST") {
+    const row = { id: `id-${rows.length + 1}`, estado: "nueva", created_at: new Date().toISOString(), ...JSON.parse(init.body) };
+    rows.push(row);
+    return json([row], 201);
+  }
+  return json({}, 405);
+};
+
+async function call(action, { method = "POST", body, token, query = {} } = {}) {
+  const request = { method, body, query: { action, ...query }, headers: token ? { authorization: `Bearer ${token}` } : {} };
+  let status = 200;
+  let payload;
+  const response = {
+    headersSent: false,
+    setHeader() {},
+    status(code) { status = code; return this; },
+    json(data) { payload = data; this.headersSent = true; return this; },
+  };
+  await route(request, response);
+  return { status, ...payload };
+}
+
+beforeEach(() => seed());
+
+test("activar con codigo correcto devuelve token y deja la cuenta activa", async () => {
+  const r = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  assert.equal(r.status, 200);
+  assert.ok(r.token);
+  const acc = tables.gestion_jd_client_accounts[0];
+  assert.ok(acc.activated_at);
+  assert.equal(acc.activation_code_hash, null);
+});
+
+test("codigo incorrecto falla y bloquea despues de 5 intentos", async () => {
+  for (let i = 0; i < 5; i++) {
+    const r = await call("activar", { body: { dni: "30123456", code: "000000", password: "clave123" } });
+    assert.equal(r.status, 400);
+  }
+  const r = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  assert.equal(r.status, 429);
+});
+
+test("login, me solo con lo del cliente y documentos visibles", async () => {
+  await call("activar", { body: { dni: "30.123.456", code: "123456", password: "clave123" } });
+  const bad = await call("login", { body: { dni: "30123456", password: "otra" } });
+  assert.equal(bad.status, 401);
+  const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  const me = await call("me", { method: "GET", token });
+  assert.equal(me.status, 200);
+  assert.equal(me.vehicles.length, 1);
+  assert.equal(me.vehicles[0].id, VEH);
+  assert.deepEqual(me.vehicles[0].documents.map((d) => d.id), ["d1"]);
+});
+
+test("no puede cargar libreta en un auto ajeno; km actualiza la ficha", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const ajeno = await call("libreta", { token, body: { vehicle_id: VEH2, tipo: "km", kilometros: 5000 } });
+  assert.equal(ajeno.status, 403);
+  const ok = await call("libreta", { token, body: { vehicle_id: VEH, tipo: "km", kilometros: 5000 } });
+  assert.equal(ok.status, 200);
+  assert.equal(tables.gestion_jd_vehicles[0].kilometers, 5000);
+  assert.equal(tables.gestion_jd_service_records[0].source, "cliente");
+});
+
+test("regenerar el codigo (session_version) corta la sesion", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  tables.gestion_jd_client_accounts[0].session_version += 1;
+  const me = await call("me", { method: "GET", token });
+  assert.equal(me.status, 401);
+});
+
+test("token adulterado no entra", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const [payload, sig] = token.split(".");
+  const forged = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, "base64url")), c: OTHER })).toString("base64url");
+  const me = await call("me", { method: "GET", token: `${forged}.${sig}` });
+  assert.equal(me.status, 401);
+});
+
+test("solicitudes y favoritos", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const t = await call("solicitudes", { token, body: { tipo: "tasacion", vehicle_id: VEH, kilometros: "12.000", mensaje: "" } });
+  assert.equal(t.status, 200);
+  assert.equal(tables.gestion_jd_client_requests[0].kilometros, 12000);
+  const u1 = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p1" } });
+  const u2 = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p1" } });
+  assert.equal(u1.status, 200);
+  assert.equal(u2.duplicate, true);
+  const f = await call("favoritos", { token, body: { price_list_id: "p1" } });
+  assert.equal(f.status, 200);
+  assert.equal(tables.gestion_jd_favorites[0].precio_al_guardar, 100);
+  const d = await call("favoritos", { method: "DELETE", token, query: { price_list_id: "p1" } });
+  assert.equal(d.status, 200);
+  assert.equal(tables.gestion_jd_favorites.length, 0);
+});
+
+test("accion inexistente da 404", async () => {
+  const r = await call("nada");
+  assert.equal(r.status, 404);
+});

@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Mi JD",
+    "slug": "mi-jd",
+    "scheme": "mijd",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000000",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.jesusdiazautomotores.mijd",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Para sacar fotos de comprobantes y de tu auto.",
+        "NSPhotoLibraryUsageDescription": "Para adjuntar fotos de comprobantes y de tu auto."
+      }
+    },
+    "android": {
+      "package": "com.jesusdiazautomotores.mijd",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para adjuntar fotos de comprobantes y de tu auto.",
+          "cameraPermission": "Para sacar fotos de comprobantes y de tu auto."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#ffffff"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "apiUrl": "https://gestion-jd.vercel.app",
+      "agenciaWhatsapp": ""
+    }
+  }
+}
