@@ -13,6 +13,17 @@ export function formatCurrency(value: number, currency = "ARS") {
   }).format(Number.isFinite(value) ? value : 0);
 }
 
+/**
+ * Fecha de hoy (o de `date`) en la hora local, como "2026-12-09".
+ * toISOString() usa UTC: en Argentina, despues de las 21 ya devuelve el dia siguiente.
+ */
+export function localIsoDate(date: Date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function formatDate(value?: string | null) {
   if (!value) return "Sin dato";
 

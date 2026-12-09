@@ -12,6 +12,7 @@ import {
 import { toVehicleInput } from "@/lib/vehicleInput";
 import { emptySalesDocumentValues } from "@/types/salesDocuments";
 import type { Vehicle, VehicleInput } from "@/types/vehicles";
+import { localIsoDate } from "@/lib/utils";
 
 /**
  * La venta en una frase: a partir de lo que entendio el asistente ("vendi la Amarok a Juan
@@ -42,7 +43,7 @@ export function isSaleDraft(draft: AssistantDraft | null | undefined) {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return localIsoDate();
 }
 
 /** "2026-10-07" -> "07/10/2026" */

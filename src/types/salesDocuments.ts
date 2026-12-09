@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/utils";
 /** Shared fields used by the customer proposal and the finalized-operation form. */
 export type SalesDocumentValues = {
   fecha: string;
@@ -35,7 +36,7 @@ export type PresupuestoValues = SalesDocumentValues & {
 export type OperacionFinalizadaValues = SalesDocumentValues;
 
 export const emptySalesDocumentValues: SalesDocumentValues = {
-  fecha: new Date().toISOString().slice(0, 10),
+  fecha: localIsoDate(),
   moneda: "ARS",
   nombre: "",
   telefono: "",

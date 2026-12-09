@@ -8,6 +8,7 @@ import {
   type LeadStatus,
 } from "@/lib/leadStatus";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
+import { localIsoDate } from "@/lib/utils";
 
 type LeadRow = {
   lead_key: string;
@@ -44,7 +45,7 @@ function toInputDate(value: string) {
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().slice(0, 10);
+  return localIsoDate(date);
 }
 
 function daysSince(value: string) {
@@ -144,7 +145,7 @@ export async function markLeadContacted(leadId: string) {
     .from("meli_leads")
     .update({
       status: LEAD_STATUS_LABELS.contactado,
-      raw_json: { ...raw, fecha_contacto: new Date().toISOString().slice(0, 10) },
+      raw_json: { ...raw, fecha_contacto: localIsoDate() },
     })
     .eq("lead_key", leadId);
   return !error;

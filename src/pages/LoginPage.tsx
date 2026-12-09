@@ -56,9 +56,6 @@ export function LoginPage() {
                 Acceso
               </p>
               <h2 className="text-3xl font-bold text-slate-950">Iniciar sesion</h2>
-              <p className="text-sm text-slate-500">
-                Credenciales actuales: usuario <strong>admin</strong>, clave <strong>2025</strong>.
-              </p>
             </div>
 
             <form className="space-y-4" onSubmit={onSubmit}>

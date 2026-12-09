@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, ImageUp, Loader2, ScanLine, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DniData } from "@/lib/dniBarcode";
+import { openPicker } from "@/lib/filePicker";
 import { readDniPhotos, shrinkPhoto, uploadDniPhoto, type DniPhoto, type DniSide } from "@/services/dniScanService";
 
 type DniPhotosProps = {
@@ -16,14 +17,6 @@ type DniPhotosProps = {
 type Status = { kind: "ok" | "error" | "info"; message: string };
 
 const labels: Record<DniSide, string> = { frente: "DNI frente", dorso: "DNI dorso" };
-
-/** Abre la camara o la galeria segun el boton (el atributo capture fuerza la camara en el celular). */
-export function openPicker(input: HTMLInputElement | null, camera: boolean) {
-  if (!input) return;
-  if (camera) input.setAttribute("capture", "environment");
-  else input.removeAttribute("capture");
-  input.click();
-}
 
 async function photoFromUrl(side: DniSide, url: string): Promise<DniPhoto | null> {
   try {

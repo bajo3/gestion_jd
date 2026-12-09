@@ -1,6 +1,7 @@
 import { displayCase, priceListItemStatus } from "@/lib/priceList";
 import type { PriceCurrency, PriceListItem } from "@/types/priceList";
 import { createPdf, drawPdfLogo, loadImageDataUrl, savePdf } from "./common";
+import { localIsoDate } from "@/lib/utils";
 
 type Column = { label: string; width: number; align?: "left" | "right" };
 
@@ -219,6 +220,6 @@ export async function generateListaPreciosPdf(items: PriceListItem[], options: L
 
   drawFooter();
 
-  const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+  const stamp = localIsoDate().replaceAll("-", "");
   return savePdf(doc, `lista_de_precios_jd_${stamp}.pdf`);
 }

@@ -25,7 +25,7 @@ import {
   parseLeadStatus,
   REQUEST_STATUS_LABELS,
 } from "@/lib/leadStatus";
-import { cn } from "@/lib/utils";
+import { cn, localIsoDate } from "@/lib/utils";
 
 const CONTACTED_STATUS = LEAD_STATUS_LABELS.contactado;
 const RECONTACT_STATUS = LEAD_STATUS_LABELS.recontactar;
@@ -102,7 +102,7 @@ const emptyForm = (source: LeadSource = "lead"): LeadForm => ({
   telefono: "",
   estado: source === "encargo" ? REQUEST_STATUS_LABELS.buscando : LEAD_STATUS_LABELS.sin_contactar,
   notas: "",
-  fechaLead: new Date().toISOString().slice(0, 10),
+  fechaLead: localIsoDate(),
   fechaContacto: "",
 });
 
@@ -132,7 +132,7 @@ function toInputDate(value: string) {
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toISOString().slice(0, 10);
+  return localIsoDate(date);
 }
 
 function displayDate(value: string) {
@@ -396,7 +396,7 @@ export function LeadsPage() {
       next.estado = REQUEST_STATUS_OPTIONS[0];
     }
     if (patch.estado && !next.fechaContacto) {
-      next.fechaContacto = new Date().toISOString().slice(0, 10);
+      next.fechaContacto = localIsoDate();
     }
     const raw = {
       ...lead.raw,

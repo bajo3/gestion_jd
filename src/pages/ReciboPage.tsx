@@ -9,7 +9,7 @@ import { FormField } from "@/components/shared/FormField";
 import { useObjectState } from "@/hooks/useObjectState";
 import { useDocumentWorkflow } from "@/hooks/useDocumentWorkflow";
 import { useSharedFlow, type FlowCommit } from "@/hooks/useSharedFlow";
-import { parseNumberish } from "@/lib/utils";
+import { localIsoDate, parseNumberish } from "@/lib/utils";
 import { amountToLetters, generateReciboPdf } from "@/pdf/reciboPdf";
 import { DniScanButton } from "@/components/documents/DniScanButton";
 import { GenerateDocumentButton } from "@/components/documents/GenerateDocumentButton";
@@ -18,11 +18,10 @@ import { consumeDocumentDraft } from "@/services/documentDraftService";
 import type { ReciboFormValues } from "@/types/forms";
 import { DocumentContextBar, DocumentPage, DocumentPersistenceStatus, FormGrid, FormSection } from "./documentUtils";
 
-const today = new Date();
-
-const initialState: ReciboFormValues = {
+// Se arma al abrir cada recibo: numero y fecha del momento, no de cuando se cargo la pagina.
+const freshRecibo = (): ReciboFormValues => ({
   reciboNro: getNextReceiptNumber(),
-  fecha: today.toISOString().slice(0, 10),
+  fecha: localIsoDate(),
   tipo: "SEÑA",
   duplicado: "si",
   cliente: "",
@@ -38,9 +37,10 @@ const initialState: ReciboFormValues = {
   vehiculo: "",
   vehiculoDominio: "",
   obs: "",
-};
+});
 
 export function ReciboPage() {
+  const [initialState] = useState(freshRecibo);
   const [values, form] = useObjectState(initialState);
   const workflow = useDocumentWorkflow("recibo");
   const [params] = useSearchParams();
@@ -61,7 +61,7 @@ export function ReciboPage() {
     if (draft) {
       form.replace({ ...initialState, ...draft, reciboNro: draft.reciboNro ?? initialState.reciboNro });
     }
-  }, [form]);
+  }, [form, initialState]);
 
   useEffect(() => {
     const amount = parseNumberish(values.monto);
@@ -69,6 +69,32 @@ export function ReciboPage() {
       form.set("montoLetras", amountToLetters(amount, values.moneda));
     }
   }, [form, values.monto, values.moneda]);
+
+  // Nuevo recibo para el mismo cliente y auto: numero y fecha nuevos, importe y concepto en blanco.
+  // Antes solo cambiaba la URL: quedaba el numero anterior y "Generar" pisaba el documento ya guardado.
+  function startNewReceipt() {
+    const fresh = freshRecibo();
+    form.replace({
+      ...values,
+      reciboNro: fresh.reciboNro,
+      fecha: fresh.fecha,
+      concepto: "",
+      monto: "",
+      montoLetras: "",
+      detallePago: "",
+      obs: "",
+    });
+    setDocumentId(null);
+    setGenerated(false);
+    syncRef.current = null;
+    const next = new URLSearchParams();
+    ["clientId", "operationId", "vehicleId"].forEach((key) => {
+      const value = params.get(key);
+      if (value) next.set(key, value);
+    });
+    next.set("newDocument", String(Date.now()));
+    navigate(`/recibo?${next.toString()}`);
+  }
 
   return (
     <DocumentPage title="Recibo" description="Recibo de seña o pago con correlativo local y opcion de duplicado.">
@@ -180,7 +206,7 @@ export function ReciboPage() {
           }}
           afterGenerate={async () => syncRef.current ?? { messages: [], warnings: [], links: [] }}
         />
-        <Button variant="outline" onClick={() => { const next = new URLSearchParams(); ["clientId", "operationId", "vehicleId"].forEach((key) => { const value = params.get(key); if (value) next.set(key, value); }); next.set("newDocument", String(Date.now())); navigate(`/recibo?${next.toString()}`); }}>
+        <Button variant="outline" onClick={startNewReceipt}>
           Nuevo recibo
         </Button>
       </div>
