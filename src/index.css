@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Alturas de notebook (1366x768, 1280x720, 1440x900): el menu lateral se compacta. */
+@custom-variant short (@media (max-height: 900px));
+@custom-variant shorter (@media (max-height: 720px));
+
 @theme inline {
   --color-background: #f1f5f9;
   --color-foreground: #0f172a;
@@ -172,4 +176,10 @@ textarea {
   .app-intro__bar span {
     animation: none;
   }
+}
+
+/* Scroll del menu lateral: fino y oscuro, solo si no entra todo. */
+.jd-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }

@@ -25,7 +25,6 @@ import {
 import { logout } from "@/lib/auth";
 import { useInstallApp } from "@/lib/installPrompt";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { listVehiclesWithMissingSaleData } from "@/lib/saleMissingData";
 import { listVehicles } from "@/services/vehiclesService";
 
@@ -74,7 +73,12 @@ function isNavigationItemActive(pathname: string, to: string) {
 
 export function AppShell() {
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === "1");
+  // Sin preferencia guardada, en pantallas angostas (notebook chica) arranca colapsado.
+  const [collapsed, setCollapsed] = useState(() => {
+    const stored = localStorage.getItem(SIDEBAR_KEY);
+    if (stored !== null) return stored === "1";
+    return window.innerWidth < 1280;
+  });
   const location = useLocation();
   const navigate = useNavigate();
   const [missingSales, setMissingSales] = useState(0);
@@ -132,24 +136,32 @@ export function AppShell() {
     navigate("/login");
   };
 
-  const sidebarWidth = collapsed ? "lg:w-[96px]" : "lg:w-[292px]";
+  const sidebarWidth = collapsed ? "lg:w-[72px]" : "lg:w-[248px] xl:w-[264px]";
+
+  // En el menu del celular siempre se ve completo, aunque en la PC este colapsado.
+  const compact = collapsed && !open;
 
   const navContent = (
     <div
       className={cn(
         "flex h-full flex-col overflow-hidden bg-black text-white shadow-2xl shadow-black/20 transition-all duration-300",
-        collapsed ? "w-[96px]" : "w-[292px]",
+        compact ? "w-[72px]" : "w-[264px] lg:w-[248px] xl:w-[264px]",
       )}
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-5">
+      <div
+        className={cn(
+          "flex shrink-0 items-center border-b border-white/10 py-4 short:py-2.5",
+          compact ? "justify-center px-2" : "justify-between gap-2 px-4",
+        )}
+      >
         <Link
           to="/"
-          className={cn("overflow-hidden transition-all", collapsed ? "w-0 opacity-0" : "w-full opacity-100")}
+          className={cn("overflow-hidden transition-all", compact ? "w-0 opacity-0" : "w-full opacity-100")}
         >
           <img
             src="/logo-jd-negro.png"
             alt="Jesus Diaz Automotores"
-            className="h-auto w-[190px] rounded-md bg-black"
+            className="h-auto w-[170px] rounded-md bg-black short:w-[140px]"
           />
         </Link>
 
@@ -164,12 +176,17 @@ export function AppShell() {
             className="hidden rounded-xl border border-white/10 bg-white/5 p-2 text-white/80 transition hover:bg-white/10 hover:text-white lg:block"
             onClick={toggleCollapsed}
           >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {compact ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-4">
+      <nav
+        className={cn(
+          "jd-sidebar-scroll min-h-0 flex-1 space-y-0.5 overflow-y-auto py-3 short:py-2",
+          compact ? "px-2" : "px-3",
+        )}
+      >
         {navigation.map((item) => {
           const Icon = item.icon;
           return (
@@ -177,11 +194,11 @@ export function AppShell() {
               key={item.to}
               to={item.to}
               onClick={() => setOpen(false)}
-              title={collapsed ? item.label : undefined}
+              title={compact ? item.label : undefined}
               className={() =>
                 cn(
-                  "group flex items-center rounded-2xl px-3 py-3 text-sm font-medium transition",
-                  collapsed ? "justify-center" : "gap-3",
+                  "group relative flex items-center rounded-xl px-3 py-2.5 text-sm font-medium transition short:py-2 shorter:py-1.5 shorter:text-[13px]",
+                  compact ? "justify-center" : "gap-3",
                   isNavigationItemActive(location.pathname, item.to)
                     ? "bg-[#ff0a8a] text-white"
                     : "text-white/72 hover:bg-white/10 hover:text-white",
@@ -192,7 +209,7 @@ export function AppShell() {
               <span
                 className={cn(
                   "overflow-hidden whitespace-nowrap transition-all duration-300",
-                  collapsed ? "w-0 opacity-0" : "w-auto opacity-100",
+                  compact ? "w-0 opacity-0" : "w-auto opacity-100",
                 )}
               >
                 {item.label}
@@ -202,7 +219,7 @@ export function AppShell() {
                   title={`${missingSales} ventas con datos faltantes`}
                   className={cn(
                     "rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white",
-                    collapsed ? "absolute ml-8 -mt-6" : "ml-auto",
+                    compact ? "absolute ml-8 -mt-6" : "ml-auto",
                   )}
                 >
                   {missingSales}
@@ -214,54 +231,57 @@ export function AppShell() {
         <NavLink
           to="/notas-version"
           onClick={() => setOpen(false)}
-          title={collapsed ? "Notas de versión" : undefined}
+          title={compact ? "Notas de versión" : undefined}
           className={() =>
             cn(
-              "mt-2 flex items-center rounded-xl px-3 py-1.5 text-xs font-medium transition",
-              collapsed ? "justify-center" : "gap-2",
+              "mt-1 flex items-center rounded-xl px-3 py-1.5 text-xs font-medium transition shorter:py-1",
+              compact ? "justify-center" : "gap-2",
               location.pathname === "/notas-version" ? "bg-white/15 text-white" : "text-white/45 hover:bg-white/10 hover:text-white/80",
             )
           }
         >
           <ScrollText className="h-3.5 w-3.5 shrink-0" />
-          {collapsed ? null : <span className="whitespace-nowrap">Notas de versión</span>}
+          {compact ? null : <span className="whitespace-nowrap">Notas de versión</span>}
         </NavLink>
       </nav>
 
-      <div className="shrink-0 border-t border-white/10 p-3">
-        {installApp.available ? (
-          <Button
-            className={cn(
-              "mb-2 w-full bg-[#ff0a8a] text-white hover:bg-[#e00079]",
-              collapsed ? "justify-center px-0" : "justify-start",
-            )}
-            onClick={() => void handleInstall()}
-            title={collapsed ? "Instalar app" : undefined}
-          >
-            <Download className={cn("h-4 w-4 shrink-0", collapsed ? "" : "mr-2")} />
-            <span className={cn("transition-all", collapsed ? "hidden" : "inline")}>Instalar app</span>
-          </Button>
+      <div className={cn("shrink-0 border-t border-white/10 py-2.5 short:py-2", compact ? "px-2" : "px-3")}>
+        {installApp.available && !compact ? (
+          <div className="mb-1.5 flex items-center gap-1 rounded-xl text-white/60">
+            <button
+              type="button"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-medium transition hover:bg-white/10 hover:text-white"
+              onClick={() => void handleInstall()}
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate text-xs font-medium">Instalar app</span>
+            </button>
+            <button
+              type="button"
+              className="rounded-lg p-1.5 text-white/35 transition hover:bg-white/10 hover:text-white/80"
+              onClick={installApp.dismiss}
+              title="No mostrar más"
+              aria-label="No mostrar más el botón de instalar"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         ) : null}
-        <Button
-          variant="secondary"
+        <button
+          type="button"
           className={cn(
-            "w-full bg-white/8 text-white hover:bg-white/12",
-            collapsed ? "justify-center px-0" : "justify-start",
+            "flex w-full items-center rounded-xl px-3 py-2 text-sm font-medium text-white/72 transition hover:bg-white/10 hover:text-white",
+            compact ? "justify-center" : "gap-3",
           )}
           onClick={handleLogout}
-          title={collapsed ? "Cerrar sesion" : undefined}
+          title={compact ? "Cerrar sesión" : undefined}
         >
-          <LogOut className={cn("h-4 w-4 shrink-0", collapsed ? "" : "mr-2")} />
-          <span className={cn("transition-all", collapsed ? "hidden" : "inline")}>Cerrar sesion</span>
-        </Button>
-        <p
-          className={cn(
-            "mt-3 text-xs text-white/45 transition-all",
-            collapsed ? "hidden" : "block",
-          )}
-        >
-          Desarrollado por felipe lentini
-        </p>
+          <LogOut className="h-4 w-4 shrink-0" />
+          {compact ? null : <span className="whitespace-nowrap text-sm font-medium">Cerrar sesión</span>}
+        </button>
+        {compact ? null : (
+          <p className="mt-1.5 px-3 text-[11px] text-white/35 short:hidden">Desarrollado por felipe lentini</p>
+        )}
       </div>
     </div>
   );
@@ -279,18 +299,18 @@ export function AppShell() {
 
       {open ? (
         <div className="fixed inset-0 z-40 bg-black/45 lg:hidden">
-          <div className="h-full w-[292px]">{navContent}</div>
+          <div className="h-full w-[264px] max-w-[85vw]">{navContent}</div>
         </div>
       ) : null}
 
       <div
         className={cn(
           "min-h-screen transition-all duration-300",
-          collapsed ? "lg:ml-[128px]" : "lg:ml-[324px]",
+          collapsed ? "lg:ml-[72px]" : "lg:ml-[248px] xl:ml-[264px]",
         )}
       >
         <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 short:py-3 sm:px-6 lg:px-8">
             <div className="flex items-center gap-3">
               <button
                 className="rounded-xl border border-slate-300 p-2 text-slate-700 lg:hidden"
