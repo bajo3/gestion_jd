@@ -1,6 +1,6 @@
 // POST /api/mi/solicitudes { tipo, vehicle_id?, price_list_id?, mensaje, kilometros, fotos[], datos? }
 // datos solo para "consignacion": { marca, modelo, version, anio, km, color, combustible, caja, precio, moneda }
-import { HttpError, assertOwnsVehicle, body, db, enc, handler, int, requireClient, text, uploadPhoto } from "./lib.js";
+import { HttpError, assertOwnsVehicle, body, db, enc, handler, int, requireClient, soldUnitIds, text, uploadPhoto } from "./lib.js";
 
 const TIPOS = ["postventa", "reclamo", "tasacion", "consulta_unidad", "consignacion"];
 const MIN_FOTOS_CONSIGNACION = 3;
@@ -40,8 +40,8 @@ export default handler(["POST"], async (request) => {
   const priceListId = text(input.price_list_id, 60) || null;
   if (tipo === "consulta_unidad") {
     if (!priceListId) throw new HttpError(400, "Falta la unidad.");
-    const found = await db(`gestion_jd_catalogo?id=eq.${enc(priceListId)}&select=id`);
-    if (!found?.length) throw new HttpError(404, "Esa unidad ya no esta publicada.");
+    const [found, sold] = await Promise.all([db(`gestion_jd_catalogo?id=eq.${enc(priceListId)}&select=id`), soldUnitIds()]);
+    if (!found?.length || sold.has(priceListId)) throw new HttpError(404, "Esa unidad ya no esta publicada.");
   }
 
   const mensaje = text(input.mensaje, 2000);

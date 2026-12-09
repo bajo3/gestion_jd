@@ -208,6 +208,19 @@ export async function findAccountByDni(dni) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Catalogo
+
+/**
+ * Ids de las unidades marcadas como vendidas en la lista de precios ("Marcar como vendido" en el
+ * CRM escribe "Vendido" en control_mark). La vista del catalogo solo mira is_public, asi que se
+ * filtran aca para que una unidad vendida no siga apareciendo en la app.
+ */
+export async function soldUnitIds() {
+  const rows = await db("gestion_jd_lista_precios?control_mark=ilike.*vendid*&select=id");
+  return new Set((rows || []).map((row) => row.id));
+}
+
+// ---------------------------------------------------------------------------------------------
 // Autos del cliente y archivos
 
 /** Ids de los autos de las operaciones finalizadas del cliente. */

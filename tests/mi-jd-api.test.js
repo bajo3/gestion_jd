@@ -36,7 +36,8 @@ function seed(code = "123456") {
     vehicle_documents: [{ id: "d1", vehicle_id: VEH, file_name: "titulo.pdf", visible_cliente: true }, { id: "d2", vehicle_id: VEH, file_name: "interno", visible_cliente: false }],
     gestion_jd_client_requests: [],
     gestion_jd_favorites: [],
-    gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }],
+    gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }, { id: "p2", brand: "FIAT", unit: "Cronos", cash_price: 90 }],
+    gestion_jd_lista_precios: [{ id: "p1", control_mark: "Disponible" }, { id: "p2", control_mark: "Vendido" }],
     gestion_jd_client_push_tokens: [],
   };
 }
@@ -56,6 +57,10 @@ function match(row, params) {
     if (op === "eq" && String(cell) !== val) return false;
     if (op === "is" && (cell ?? null) !== parseValue(val)) return false;
     if (op === "not" && val === "is.null" && cell == null) return false;
+    if (op === "ilike") {
+      const re = new RegExp(`^${val.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i");
+      if (!re.test(String(cell ?? ""))) return false;
+    }
     if (op === "in") {
       const list = val.slice(1, -1).split(",").map((s) => s.replace(/^"|"$/g, ""));
       if (!list.includes(String(cell))) return false;
@@ -177,6 +182,31 @@ test("solicitudes y favoritos", async () => {
   const d = await call("favoritos", { method: "DELETE", token, query: { price_list_id: "p1" } });
   assert.equal(d.status, 200);
   assert.equal(tables.gestion_jd_favorites.length, 0);
+});
+
+test("el catalogo no muestra las unidades marcadas como vendidas", async () => {
+  const r = await call("catalogo", { method: "GET" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.items.map((i) => i.id), ["p1"]);
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const sold = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p2" } });
+  assert.equal(sold.status, 404);
+});
+
+test("consignacion guarda los datos del auto y pide fotos", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const datos = { marca: "Fiat", modelo: "Cronos", anio: 2021, km: "52.000", precio: "15800", moneda: "USD" };
+  const sinFotos = await call("solicitudes", { token, body: { tipo: "consignacion", datos, fotos: [] } });
+  assert.equal(sinFotos.status, 400);
+  const foto = "data:image/jpeg;base64,/9j/AA==";
+  const ok = await call("solicitudes", { token, body: { tipo: "consignacion", datos, fotos: [foto, foto, foto] } });
+  assert.equal(ok.status, 200);
+  const row = tables.gestion_jd_client_requests.at(-1);
+  assert.equal(row.tipo, "consignacion");
+  assert.equal(row.datos.marca, "Fiat");
+  assert.equal(row.datos.km, 52000);
+  assert.equal(row.datos.precio, 15800);
+  assert.equal(row.fotos.length, 3);
 });
 
 test("accion inexistente da 404", async () => {
