@@ -54,6 +54,7 @@ function RootStack() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="registro" options={{ title: "Cargar en la libreta", presentation: "modal" }} />
         <Stack.Screen name="nueva-consulta" options={{ title: "Nueva consulta", presentation: "modal" }} />
+        <Stack.Screen name="consignar" options={{ title: "Dejar mi auto en consignación", presentation: "modal" }} />
         <Stack.Screen name="unidad/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="favoritos" options={{ title: "Favoritos" }} />
         <Stack.Screen name="recordatorios" options={{ title: "Recordatorios" }} />

@@ -1,25 +1,28 @@
 import { StyleSheet, View } from "react-native";
+import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { color, radius, space } from "@/theme";
-import { km, relative, REQUEST_LABELS } from "@/lib/format";
+import { km, money, relative, REQUEST_LABELS } from "@/lib/format";
 import type { ClientRequest, RequestType } from "@/lib/types";
-import { Divider, Pill, Row, Surface, T, type IconName } from "./ui";
+import { Button, Divider, Pill, Row, Surface, T, type IconName } from "./ui";
 
 const ICONS: Record<RequestType, IconName> = {
   postventa: "chatbubble-ellipses-outline",
   reclamo: "alert-circle-outline",
   tasacion: "pricetag-outline",
   consulta_unidad: "car-sport-outline",
+  consignacion: "storefront-outline",
 };
 
 const STEPS = ["Enviada", "En curso", "Respondida"];
+const CONSIGN_STEPS = ["Enviada", "En revisión", "Publicada"];
 
-function Stepper({ step }: { step: number }) {
+function Stepper({ step, steps = STEPS }: { step: number; steps?: string[] }) {
   return (
-    <View style={{ gap: 6 }} accessibilityLabel={`Estado: ${STEPS[step]}`}>
+    <View style={{ gap: 6 }} accessibilityLabel={`Estado: ${steps[step]}`}>
       <View style={styles.track}>
-        {STEPS.map((_, i) => {
-          const done = i < step || (i === step && step === STEPS.length - 1);
+        {steps.map((_, i) => {
+          const done = i < step || (i === step && step === steps.length - 1);
           const current = i === step && !done;
           return (
             <View key={i} style={{ flexDirection: "row", alignItems: "center", flex: i === 0 ? 0 : 1 }}>
@@ -34,7 +37,7 @@ function Stepper({ step }: { step: number }) {
         })}
       </View>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-        {STEPS.map((label, i) => (
+        {steps.map((label, i) => (
           <T key={label} variant="micro" tone={i <= step ? "default" : "faint"}>{label.toUpperCase()}</T>
         ))}
       </View>
@@ -44,8 +47,15 @@ function Stepper({ step }: { step: number }) {
 
 /** Consulta con su estado y, si llego, la respuesta de la agencia. */
 export function RequestCard({ request, unread, unitTitle }: { request: ClientRequest; unread?: boolean; unitTitle?: string }) {
-  const step = request.estado === "nueva" ? 0 : request.estado === "en_curso" ? 1 : 2;
+  const consign = request.tipo === "consignacion";
+  const published = consign && Boolean(request.price_list_id) && request.estado === "resuelta";
+  const step = consign
+    ? published ? 2 : request.estado === "nueva" ? 0 : 1
+    : request.estado === "nueva" ? 0 : request.estado === "en_curso" ? 1 : 2;
   const closed = request.estado === "descartada";
+  const car = consign && request.datos
+    ? [request.datos.marca, request.datos.modelo, request.datos.version, request.datos.anio].filter(Boolean).join(" ")
+    : "";
   return (
     <Surface style={{ gap: space.md }}>
       <Row gap={space.md} style={{ alignItems: "flex-start" }}>
@@ -60,8 +70,21 @@ export function RequestCard({ request, unread, unitTitle }: { request: ClientReq
         </View>
         {closed ? <Pill label="CERRADA" /> : unread ? <Pill label="NUEVA RESPUESTA" tone="accent" /> : null}
       </Row>
+      {car ? (
+        <View style={{ gap: 2 }}>
+          <T variant="bodyStrong">{car}</T>
+          <T variant="caption" tone="muted">{`Pedís ${money(request.datos!.precio, request.datos!.moneda)}`}</T>
+        </View>
+      ) : null}
       {request.mensaje ? <T tone="muted" numberOfLines={4}>{request.mensaje}</T> : null}
-      {!closed ? <Stepper step={step} /> : null}
+      {!closed ? <Stepper step={step} steps={consign ? CONSIGN_STEPS : STEPS} /> : null}
+      {published ? (
+        <Button
+          title="Ver mi publicación"
+          variant="ghost"
+          onPress={() => router.push({ pathname: "/unidad/[id]", params: { id: request.price_list_id! } })}
+        />
+      ) : null}
       {request.respuesta ? (
         <>
           <Divider />

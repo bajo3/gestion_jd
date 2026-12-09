@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Loader2, MessageCircle, RefreshCw } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircle, RefreshCw, Store } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
-import { listClientRequests, REQUEST_STATE_LABELS, requestPhotoUrl, updateClientRequest } from "@/services/miJdService";
+import { approveConsignment, listClientRequests, REQUEST_STATE_LABELS, requestPhotoUrl, updateClientRequest } from "@/services/miJdService";
+import type { PriceCurrency } from "@/types/priceList";
 import { CLIENT_REQUEST_LABELS, type ClientRequest, type ClientRequestState, type ClientRequestType } from "@/types/miJd";
 
 const STATE_STYLES: Record<ClientRequestState, string> = {
@@ -21,6 +22,10 @@ const STATE_STYLES: Record<ClientRequestState, string> = {
 };
 
 function subject(request: ClientRequest) {
+  if (request.tipo === "consignacion" && request.datos) {
+    const d = request.datos;
+    return [d.marca, d.modelo, d.version, d.anio].filter(Boolean).join(" ");
+  }
   if (request.unit) {
     const price = request.unit.cash_price ?? request.unit.list_price;
     return `${request.unit.brand} ${request.unit.unit}${request.unit.year_label ? ` ${request.unit.year_label}` : ""}${price ? ` · ${formatCurrency(price, request.unit.currency)}` : ""}`;
@@ -35,6 +40,108 @@ function whatsappText(request: ClientRequest) {
   const name = request.client?.nombre?.split(/\s+/)[0] || "";
   const about = subject(request);
   return `¡Hola${name ? ` ${name}` : ""}! Te escribimos de Jesús Díaz Automotores por tu ${CLIENT_REQUEST_LABELS[request.tipo].toLowerCase()}${about ? ` (${about})` : ""} desde Mi JD.`;
+}
+
+/** Datos del auto que cargo el cliente y aprobacion para publicarlo en el catalogo de Mi JD. */
+function ConsignmentPanel({ request, onSaved }: { request: ClientRequest; onSaved: () => void }) {
+  const d = request.datos;
+  const [form, setForm] = useState({
+    brand: d?.marca ?? "",
+    unit: d?.modelo ?? "",
+    version: d?.version ?? "",
+    yearLabel: d?.anio ? String(d.anio) : "",
+    kmLabel: d?.km !== undefined && d?.km !== null ? String(d.km) : "",
+    color: d?.color ?? "",
+    fuel: d?.combustible ?? "",
+    gearbox: d?.caja ?? "",
+    price: d?.precio ? String(d.precio) : "",
+    currency: (d?.moneda ?? "USD") as PriceCurrency,
+    respuesta: "¡Listo! Tu auto ya está publicado en el catálogo de Mi JD. Te avisamos cuando haya interesados.",
+  });
+  const [publishing, setPublishing] = useState(false);
+  const [error, setError] = useState("");
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  if (!d) return null;
+
+  async function publish() {
+    if (!window.confirm("¿Publicar este auto en el catálogo de Mi JD? Se crea la unidad en la lista de precios con las fotos del cliente.")) return;
+    setPublishing(true);
+    setError("");
+    try {
+      const price = Number(form.price.replace(/D/g, ""));
+      await approveConsignment(request, { ...form, price: price > 0 ? price : null });
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo publicar.");
+    } finally {
+      setPublishing(false);
+    }
+  }
+
+  const facts = [
+    ["Marca", d.marca],
+    ["Modelo", d.modelo],
+    ["Versión", d.version],
+    ["Año", d.anio],
+    ["Kilómetros", d.km?.toLocaleString("es-AR")],
+    ["Color", d.color],
+    ["Combustible", d.combustible],
+    ["Caja", d.caja],
+    ["Pide", formatCurrency(d.precio, d.moneda)],
+  ].filter(([, v]) => v !== null && v !== undefined && v !== "");
+
+  return (
+    <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm md:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={String(label)} className="flex gap-2">
+            <dt className="text-slate-500">{label}:</dt>
+            <dd className="font-medium text-slate-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {request.price_list_id ? (
+        <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
+          <CheckCircle2 className="h-4 w-4" />Publicada en el catálogo.
+          <Link className="font-normal underline" to="/lista-precios">Ver en la lista de precios</Link>
+        </p>
+      ) : (
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800">Revisar y publicar en el catálogo</summary>
+          <div className="mt-3 space-y-3">
+            <div className="grid gap-2 md:grid-cols-4">
+              <Input value={form.brand} onChange={set("brand")} placeholder="Marca" />
+              <Input value={form.unit} onChange={set("unit")} placeholder="Modelo" />
+              <Input value={form.version} onChange={set("version")} placeholder="Versión" />
+              <Input value={form.yearLabel} onChange={set("yearLabel")} placeholder="Año" />
+              <Input value={form.kmLabel} onChange={set("kmLabel")} placeholder="Km" />
+              <Input value={form.color} onChange={set("color")} placeholder="Color" />
+              <Input value={form.fuel} onChange={set("fuel")} placeholder="Combustible" />
+              <Input value={form.gearbox} onChange={set("gearbox")} placeholder="Caja" />
+            </div>
+            <div className="grid gap-2 md:grid-cols-[120px_200px]">
+              <Select value={form.currency} onChange={set("currency")}>
+                <option value="USD">USD</option>
+                <option value="ARS">ARS</option>
+              </Select>
+              <Input value={form.price} onChange={set("price")} placeholder="Precio a publicar" inputMode="numeric" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold uppercase tracking-wide text-slate-400">Mensaje para el cliente</label>
+              <Textarea value={form.respuesta} onChange={set("respuesta")} />
+            </div>
+            {error ? <p className="text-sm text-red-600">{error}</p> : null}
+            <div className="flex justify-end">
+              <Button disabled={publishing} onClick={() => void publish()}>
+                <Store className="mr-2 h-4 w-4" />{publishing ? "Publicando…" : "Aprobar y publicar"}
+              </Button>
+            </div>
+          </div>
+        </details>
+      )}
+    </div>
+  );
 }
 
 function RequestCard({ request, onSaved }: { request: ClientRequest; onSaved: () => void }) {
@@ -93,6 +200,7 @@ function RequestCard({ request, onSaved }: { request: ClientRequest; onSaved: ()
           ) : null}
         </div>
 
+        {request.tipo === "consignacion" ? <ConsignmentPanel request={request} onSaved={onSaved} /> : null}
         {request.mensaje ? <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-800">{request.mensaje}</p> : null}
         {request.kilometros !== null ? <p className="text-sm text-slate-600">Kilómetros: {request.kilometros.toLocaleString("es-AR")}</p> : null}
         {request.fotos?.length ? (
@@ -180,7 +288,7 @@ export function SolicitudesPage() {
       <PageHeader
         eyebrow="Mi JD"
         title="Solicitudes"
-        description="Consultas, reclamos, tasaciones e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD."
+        description="Consultas, reclamos, tasaciones, autos en consignación e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD."
         actions={<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button>}
       />
       <div className="flex flex-wrap items-center gap-3">

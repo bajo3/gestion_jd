@@ -1,4 +1,6 @@
 import { supabase } from "@/services/supabaseClient";
+import { createPriceListItem, updatePriceListPhotos } from "@/services/priceListService";
+import { emptyPriceListItem, type PriceCurrency } from "@/types/priceList";
 import type { ClientRequest, ClientRequestState, ServiceRecord } from "@/types/miJd";
 
 function client() {
@@ -92,7 +94,7 @@ export async function countOpenClientRequests(): Promise<number> {
 
 export async function updateClientRequest(
   id: string,
-  patch: Partial<Pick<ClientRequest, "estado" | "respuesta" | "notas_internas" | "asignado_a">>,
+  patch: Partial<Pick<ClientRequest, "estado" | "respuesta" | "notas_internas" | "asignado_a" | "price_list_id">>,
 ) {
   const { error } = await client().from("gestion_jd_client_requests").update(patch).eq("id", id);
   if (error) throw new Error(error.message);
@@ -109,6 +111,55 @@ export async function updateClientRequest(
 export function requestPhotoUrl(path: string) {
   if (!supabase) return "";
   return supabase.storage.from("vehicle-files").getPublicUrl(path).data.publicUrl;
+}
+
+/** Lo que la agencia confirma (o corrige) antes de publicar un auto en consignacion. */
+export type ConsignmentApproval = {
+  brand: string;
+  unit: string;
+  version: string;
+  yearLabel: string;
+  kmLabel: string;
+  color: string;
+  fuel: string;
+  gearbox: string;
+  price: number | null;
+  currency: PriceCurrency;
+  respuesta: string;
+};
+
+/**
+ * Aprueba una consignacion de Mi JD: crea la unidad en la lista de precios (publica, asi aparece
+ * en el catalogo de la app), le pone las fotos del cliente y deja la solicitud resuelta apuntando
+ * a esa unidad. El cliente recibe la respuesta por push.
+ */
+export async function approveConsignment(request: ClientRequest, input: ConsignmentApproval) {
+  if (request.price_list_id) throw new Error("Esta consignación ya está publicada.");
+  if (!input.brand.trim() || !input.unit.trim()) throw new Error("Completá marca y modelo.");
+  const created = await createPriceListItem({
+    ...emptyPriceListItem(input.brand.trim().toUpperCase()),
+    unit: input.unit.trim(),
+    version: input.version.trim(),
+    yearLabel: input.yearLabel.trim(),
+    kmLabel: input.kmLabel.trim(),
+    color: input.color.trim(),
+    fuel: input.fuel.trim(),
+    gearbox: input.gearbox.trim(),
+    cashPrice: input.price,
+    currency: input.currency,
+    controlMark: "Disponible",
+    isPublic: true,
+    sortOrder: 9999,
+  });
+  if (!created.persisted) throw new Error("No se pudo crear la unidad en la base. Probá de nuevo.");
+  const photos = (request.fotos ?? []).map(requestPhotoUrl).filter(Boolean);
+  if (photos.length) await updatePriceListPhotos(created.item.id, photos);
+  await updateClientRequest(request.id, {
+    estado: "resuelta",
+    price_list_id: created.item.id,
+    respuesta: input.respuesta.trim() || "¡Listo! Tu auto ya está publicado en el catálogo de Mi JD.",
+  });
+  return created;
 }
 
 export const REQUEST_STATE_LABELS: Record<ClientRequestState, string> = {

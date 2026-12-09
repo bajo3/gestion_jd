@@ -12,7 +12,7 @@ import { PhotoSlot, PhotoSourceSheet } from "@/components/PhotoSlot";
 import { Button, Chip, ChipRow, Field, Notice, Screen, Section, Segmented, StickyBar, T, type IconName } from "@/components/ui";
 import { color, space } from "@/theme";
 
-type Tipo = Exclude<RequestType, "consulta_unidad">;
+type Tipo = Exclude<RequestType, "consulta_unidad" | "consignacion">;
 const TYPES: { value: Tipo; label: string }[] = [
   { value: "postventa", label: "Consulta" },
   { value: "reclamo", label: "Reclamo" },

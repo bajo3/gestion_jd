@@ -47,6 +47,7 @@ export default function Cuenta() {
             <ListRow icon="logo-whatsapp" iconTone="success" title="Escribinos por WhatsApp" onPress={() => void openWhatsApp("Hola, les escribo desde Mi JD.")} />
           ) : null}
           <ListRow icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
+          <ListRow icon="storefront-outline" title="Dejar mi auto en consignación" subtitle="Lo publicamos en el catálogo" onPress={() => router.push("/consignar")} />
         </ListGroup>
       </Section>
 

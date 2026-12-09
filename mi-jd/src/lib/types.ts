@@ -44,7 +44,21 @@ export type Vehicle = {
   documents: VehicleDocument[];
 };
 
-export type RequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad";
+export type RequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion";
+
+/** Lo que carga el cliente para dejar su auto en consignacion. */
+export type ConsignmentData = {
+  marca: string;
+  modelo: string;
+  version: string | null;
+  anio: number;
+  km: number;
+  color: string | null;
+  combustible: string | null;
+  caja: string | null;
+  precio: number;
+  moneda: "USD" | "ARS";
+};
 export type RequestState = "nueva" | "en_curso" | "resuelta" | "descartada";
 
 export type ClientRequest = {
@@ -56,6 +70,7 @@ export type ClientRequest = {
   respuesta: string | null;
   vehicle_id: string | null;
   price_list_id: string | null;
+  datos?: ConsignmentData | null;
   created_at: string;
   updated_at: string;
 };

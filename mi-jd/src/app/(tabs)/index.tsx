@@ -103,6 +103,26 @@ export default function Inicio() {
         <QuickAction icon="chatbubble-ellipses-outline" label="Hacer una consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
       </FadeIn>
 
+      <FadeIn delay={200}>
+        <Pressable
+          onPress={() => router.push("/consignar")}
+          accessibilityRole="button"
+          accessibilityLabel="Dejar mi auto en consignación"
+          style={({ pressed }) => pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }}
+        >
+          <LinearGradient colors={[color.brandSoft, color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.consign}>
+            <View style={styles.consignIcon}>
+              <Ionicons name="storefront-outline" size={22} color={color.onBrand} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <T variant="bodyStrong">Vendé tu auto con nosotros</T>
+              <T variant="caption" tone="muted">Consignación digital: subí fotos y datos, y lo publicamos en el catálogo.</T>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={color.textMuted} />
+          </LinearGradient>
+        </Pressable>
+      </FadeIn>
+
       {reminders.length ? (
         <FadeIn delay={220}>
         <Section title="Para tener en cuenta">
@@ -176,6 +196,8 @@ const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: space.xl, gap: space.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.28)" },
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.brand, borderWidth: 2, borderColor: color.elevated },
   inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
+  consign: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: color.brandGlow },
+  consignIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
   quickRow: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   quick: { flex: 1, alignItems: "center", gap: space.sm, maxWidth: 96 },
   quickIcon: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" },

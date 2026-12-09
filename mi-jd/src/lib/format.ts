@@ -80,6 +80,7 @@ export const REQUEST_LABELS: Record<string, string> = {
   reclamo: "Reclamo",
   tasacion: "Tasación",
   consulta_unidad: "Interés en una unidad",
+  consignacion: "Consignación",
 };
 
 export const STATE_LABELS: Record<string, string> = {

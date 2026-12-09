@@ -26,7 +26,21 @@ export const SERVICE_RECORD_LABELS: Record<ServiceRecordType, string> = {
   otro: "Otro",
 };
 
-export type ClientRequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad";
+export type ClientRequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion";
+
+/** Lo que carga el cliente en Mi JD para dejar su auto en consignacion. */
+export type ConsignmentData = {
+  marca: string;
+  modelo: string;
+  version: string | null;
+  anio: number;
+  km: number;
+  color: string | null;
+  combustible: string | null;
+  caja: string | null;
+  precio: number;
+  moneda: "USD" | "ARS";
+};
 export type ClientRequestState = "nueva" | "en_curso" | "resuelta" | "descartada";
 
 export const CLIENT_REQUEST_LABELS: Record<ClientRequestType, string> = {
@@ -34,6 +48,7 @@ export const CLIENT_REQUEST_LABELS: Record<ClientRequestType, string> = {
   reclamo: "Reclamo",
   tasacion: "Tasación",
   consulta_unidad: "Consulta por unidad",
+  consignacion: "Consignación",
 };
 
 export type ClientRequest = {
@@ -46,6 +61,7 @@ export type ClientRequest = {
   mensaje: string | null;
   kilometros: number | null;
   fotos: string[];
+  datos?: ConsignmentData | null;
   respuesta: string | null;
   notas_internas: string | null;
   asignado_a: string | null;

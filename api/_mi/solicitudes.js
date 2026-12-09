@@ -1,7 +1,32 @@
-// POST /api/mi/solicitudes { tipo, vehicle_id?, price_list_id?, mensaje, kilometros, fotos[] }
+// POST /api/mi/solicitudes { tipo, vehicle_id?, price_list_id?, mensaje, kilometros, fotos[], datos? }
+// datos solo para "consignacion": { marca, modelo, version, anio, km, color, combustible, caja, precio, moneda }
 import { HttpError, assertOwnsVehicle, body, db, enc, handler, int, requireClient, text, uploadPhoto } from "./lib.js";
 
-const TIPOS = ["postventa", "reclamo", "tasacion", "consulta_unidad"];
+const TIPOS = ["postventa", "reclamo", "tasacion", "consulta_unidad", "consignacion"];
+const MIN_FOTOS_CONSIGNACION = 3;
+
+/** Datos del auto para dejarlo en consignacion (todo texto corto o numero). */
+function consignmentData(input) {
+  const raw = input && typeof input === "object" ? input : {};
+  const datos = {
+    marca: text(raw.marca, 40),
+    modelo: text(raw.modelo, 60),
+    version: text(raw.version, 80) || null,
+    anio: int(raw.anio),
+    km: int(raw.km),
+    color: text(raw.color, 40) || null,
+    combustible: text(raw.combustible, 30) || null,
+    caja: text(raw.caja, 30) || null,
+    precio: int(raw.precio),
+    moneda: raw.moneda === "ARS" ? "ARS" : "USD",
+  };
+  if (!datos.marca || !datos.modelo) throw new HttpError(400, "Completá marca y modelo.");
+  const year = new Date().getFullYear() + 1;
+  if (!datos.anio || datos.anio < 1950 || datos.anio > year) throw new HttpError(400, "Revisá el año del auto.");
+  if (datos.km === null || datos.km < 0 || datos.km > 2000000) throw new HttpError(400, "Revisá los kilómetros.");
+  if (!datos.precio || datos.precio <= 0) throw new HttpError(400, "Indicá cuánto pedís por el auto.");
+  return datos;
+}
 const MAX_FOTOS = 6;
 
 export default handler(["POST"], async (request) => {
@@ -20,7 +45,7 @@ export default handler(["POST"], async (request) => {
   }
 
   const mensaje = text(input.mensaje, 2000);
-  if (tipo !== "consulta_unidad" && tipo !== "tasacion" && !mensaje) throw new HttpError(400, "Contanos tu consulta.");
+  if (!["consulta_unidad", "tasacion", "consignacion"].includes(tipo) && !mensaje) throw new HttpError(400, "Contanos tu consulta.");
 
   // Una consulta abierta por unidad alcanza.
   if (tipo === "consulta_unidad") {
@@ -28,7 +53,12 @@ export default handler(["POST"], async (request) => {
     if (open?.length) return { request: open[0], duplicate: true };
   }
 
+  const datos = tipo === "consignacion" ? consignmentData(input.datos) : null;
+
   const fotosIn = Array.isArray(input.fotos) ? input.fotos.slice(0, MAX_FOTOS) : [];
+  if (tipo === "consignacion" && fotosIn.length < MIN_FOTOS_CONSIGNACION) {
+    throw new HttpError(400, `Sumá al menos ${MIN_FOTOS_CONSIGNACION} fotos del auto.`);
+  }
   const fotos = [];
   for (const foto of fotosIn) fotos.push(await uploadPhoto(clientId, foto));
 
