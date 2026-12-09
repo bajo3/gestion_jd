@@ -1,0 +1,50 @@
+// GET /api/mi/me -> todo lo que la app necesita del cliente de la sesion.
+import { clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
+
+const VEHICLE_FIELDS = [
+  "id", "brand", "model", "license_plate", "year", "vin", "color", "kilometers", "exit_date",
+  "has_credit", "credit_start_date", "credit_total_installments", "credit_due_day", "credit_installments_text",
+].join(",");
+
+export default handler(["GET"], async (request) => {
+  const { clientId } = await requireClient(request);
+  const [clients, vehicleIds, requests, favorites] = await Promise.all([
+    db(`gestion_jd_clients?id=eq.${enc(clientId)}&select=id,nombre,dni,email,celular,telefono,fecha_nacimiento`),
+    clientVehicleIds(clientId),
+    db(`gestion_jd_client_requests?client_id=eq.${enc(clientId)}&select=id,tipo,estado,mensaje,kilometros,respuesta,vehicle_id,price_list_id,created_at,updated_at&order=created_at.desc&limit=50`),
+    db(`gestion_jd_favorites?client_id=eq.${enc(clientId)}&select=price_list_id,precio_al_guardar,created_at`),
+  ]);
+
+  let vehicles = [];
+  let records = [];
+  let documents = [];
+  if (vehicleIds.length) {
+    const inList = `in.(${vehicleIds.map(enc).join(",")})`;
+    [vehicles, records, documents] = await Promise.all([
+      db(`gestion_jd_vehicles?id=${inList}&select=${VEHICLE_FIELDS}`),
+      db(`gestion_jd_service_records?vehicle_id=${inList}&select=id,vehicle_id,fecha,kilometros,tipo,descripcion,taller,costo,storage_path,vencimiento,source,created_at&order=fecha.desc,created_at.desc`),
+      db(`vehicle_documents?vehicle_id=${inList}&visible_cliente=is.true&select=id,vehicle_id,file_name,file_type,file_url,category,created_at&order=created_at.desc`),
+    ]);
+  }
+
+  const signed = await signPaths((records || []).map((r) => r.storage_path));
+  const operationsByVehicle = new Map();
+  if (vehicleIds.length) {
+    const ops = await db(`gestion_jd_operations?client_id=eq.${enc(clientId)}&status=eq.finalizada&select=vehicle_id,fecha,data`);
+    for (const op of ops || []) operationsByVehicle.set(op.vehicle_id, op.data?.ventaFinalizada?.fecha || op.fecha || null);
+  }
+
+  return {
+    client: clients?.[0] ?? null,
+    vehicles: (vehicles || []).map((vehicle) => ({
+      ...vehicle,
+      delivered_at: operationsByVehicle.get(vehicle.id) || vehicle.exit_date || null,
+      records: (records || [])
+        .filter((r) => r.vehicle_id === vehicle.id)
+        .map(({ storage_path, ...r }) => ({ ...r, photo_url: storage_path ? signed[storage_path] || null : null })),
+      documents: (documents || []).filter((d) => d.vehicle_id === vehicle.id),
+    })),
+    requests: requests || [],
+    favorites: favorites || [],
+  };
+});
