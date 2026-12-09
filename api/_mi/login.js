@@ -1,6 +1,6 @@
 // POST /api/mi/login { dni, password } -> { token }
 import {
-  HttpError, assertNotLocked, body, createSession, db, enc, findAccountByDni, handler, registerFailure, verifyPassword,
+  HttpError, assertNotBlocked, assertNotLocked, body, createSession, db, enc, findAccountByDni, handler, registerFailure, verifyPassword,
 } from "./lib.js";
 
 export default handler(["POST"], async (request) => {
@@ -14,6 +14,8 @@ export default handler(["POST"], async (request) => {
     await registerFailure(account);
     throw invalid;
   }
+  // Despues de validar la contrasena: asi no se revela a cualquiera que la cuenta esta suspendida.
+  assertNotBlocked(account);
   const now = new Date().toISOString();
   await db(`gestion_jd_client_accounts?client_id=eq.${enc(account.client_id)}`, {
     method: "PATCH",

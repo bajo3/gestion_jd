@@ -209,6 +209,21 @@ test("consignacion guarda los datos del auto y pide fotos", async () => {
   assert.equal(row.fotos.length, 3);
 });
 
+test("una cuenta suspendida desde el CRM no entra ni usa la sesion abierta", async () => {
+  await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  tables.gestion_jd_client_accounts[0].blocked_at = new Date().toISOString();
+  const me = await call("me", { method: "GET", token });
+  assert.equal(me.status, 403);
+  const wrong = await call("login", { body: { dni: "30123456", password: "otra" } });
+  assert.equal(wrong.status, 401); // con la contrasena mal no se revela la suspension
+  const right = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  assert.equal(right.status, 403);
+  tables.gestion_jd_client_accounts[0].blocked_at = null;
+  const back = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  assert.equal(back.status, 200);
+});
+
 test("me trae la configuracion de la agencia (o la de siempre si no hay)", async () => {
   await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
   const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });

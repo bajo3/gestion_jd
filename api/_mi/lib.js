@@ -167,12 +167,21 @@ function readToken(request) {
 export async function requireClient(request) {
   const session = readToken(request);
   if (!session) throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
-  const rows = await db(`gestion_jd_client_accounts?client_id=eq.${enc(session.c)}&select=client_id,session_version,activated_at,password_hash`);
+  // select=* y no la lista de columnas: blocked_at existe solo despues de la migracion 20261209e.
+  const rows = await db(`gestion_jd_client_accounts?client_id=eq.${enc(session.c)}&select=*`);
   const account = rows?.[0];
   if (!account || !account.activated_at || !account.password_hash || account.session_version !== session.v) {
     throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
   }
+  assertNotBlocked(account);
   return { clientId: session.c, account };
+}
+
+/** La agencia puede suspender el acceso desde el CRM (MI-JD > Clientes). */
+export function assertNotBlocked(account) {
+  if (account?.blocked_at) {
+    throw new HttpError(403, "Tu acceso a Mi JD esta suspendido. Comunicate con la agencia.");
+  }
 }
 
 // Bloqueo por intentos fallidos (DNI + codigo o DNI + contrasena).
