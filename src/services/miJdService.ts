@@ -2,13 +2,16 @@ import { supabase } from "@/services/supabaseClient";
 import { createPriceListItem, updatePriceListPhotos } from "@/services/priceListService";
 import { emptyPriceListItem, type PriceCurrency } from "@/types/priceList";
 import {
+  CLIENT_REQUEST_LABELS,
   DEFAULT_MI_JD_CONFIG,
   type ClientRequest,
   type ClientRequestState,
   type MiJdCatalogPrice,
   type MiJdConfig,
+  type MiJdQuickReply,
   type MiJdSucursal,
   type ServiceRecord,
+  type ServiceRecordType,
 } from "@/types/miJd";
 
 function client() {
@@ -51,6 +54,114 @@ export async function getMiJdStatus(clientIds: string[]): Promise<Record<string,
   return out;
 }
 
+/** Lo que el CRM ve de la cuenta de un cliente (gestion de usuarios). */
+export type MiJdAccountDetails = MiJdAccountStatus & {
+  blockedAt: string | null;
+  failedAttempts: number;
+  lockedUntil: string | null;
+  /** Celulares con avisos (push) activados. */
+  devices: number;
+};
+
+/**
+ * Detalle de las cuentas. Usa mi_jd_account_details (migracion 20261209e); si todavia no esta,
+ * cae al estado basico y manageable queda en false (sin suspender ni cerrar sesiones).
+ */
+export async function getMiJdDetails(clientIds: string[]): Promise<{ details: Record<string, MiJdAccountDetails>; manageable: boolean }> {
+  if (!clientIds.length) return { details: {}, manageable: true };
+  const chunks: string[][] = [];
+  for (let i = 0; i < clientIds.length; i += STATUS_CHUNK) chunks.push(clientIds.slice(i, i + STATUS_CHUNK));
+  try {
+    const results = await Promise.all(
+      chunks.map(async (ids) => {
+        const { data, error } = await client().rpc("mi_jd_account_details", { p_client_ids: ids });
+        if (error) throw new Error(error.message);
+        return (data ?? []) as Array<Record<string, unknown>>;
+      }),
+    );
+    const details: Record<string, MiJdAccountDetails> = {};
+    for (const row of results.flat()) {
+      details[String(row.client_id)] = {
+        clientId: String(row.client_id),
+        activatedAt: (row.activated_at as string) ?? null,
+        lastLoginAt: (row.last_login_at as string) ?? null,
+        activationExpiresAt: (row.activation_expires_at as string) ?? null,
+        codePending: Boolean(row.code_pending),
+        blockedAt: (row.blocked_at as string) ?? null,
+        failedAttempts: Number(row.failed_attempts ?? 0),
+        lockedUntil: (row.locked_until as string) ?? null,
+        devices: Number(row.devices ?? 0),
+      };
+    }
+    return { details, manageable: true };
+  } catch {
+    const basic = await getMiJdStatus(clientIds);
+    const details: Record<string, MiJdAccountDetails> = {};
+    for (const [id, status] of Object.entries(basic)) {
+      details[id] = { ...status, blockedAt: null, failedAttempts: 0, lockedUntil: null, devices: 0 };
+    }
+    return { details, manageable: false };
+  }
+}
+
+async function accountAction(fn: string, args: Record<string, unknown>) {
+  const { error } = await client().rpc(fn, args);
+  if (error) {
+    if (/function|schema cache/i.test(error.message)) throw new Error("Falta aplicar la migración 20261209e_mi_jd_usuarios.sql en Supabase.");
+    throw new Error(error.message);
+  }
+}
+
+/** Suspende (o reactiva) el acceso. Suspender cierra sus sesiones y le saca los avisos. */
+export function setMiJdBlocked(clientId: string, blocked: boolean) {
+  return accountAction("mi_jd_set_blocked", { p_client_id: clientId, p_blocked: blocked });
+}
+
+/** Cierra la sesion en todos sus celulares; la contrasena sigue igual. */
+export function closeMiJdSessions(clientId: string) {
+  return accountAction("mi_jd_close_sessions", { p_client_id: clientId });
+}
+
+/** Saca el bloqueo de 15 minutos por intentos fallidos. */
+export function unlockMiJd(clientId: string) {
+  return accountAction("mi_jd_unlock", { p_client_id: clientId });
+}
+
+export type MiJdActivity = {
+  requests: ClientRequest[];
+  records: Array<ServiceRecordSummary & { descripcion: string | null }>;
+  favorites: Array<{ price_list_id: string; created_at: string; unit: { brand: string; unit: string; year_label: string | null } | null }>;
+};
+
+/** Lo que hizo un cliente en la app: solicitudes, cargas en la libreta y favoritos. */
+export async function getMiJdActivity(clientId: string): Promise<MiJdActivity> {
+  const db = client();
+  const [requests, records, favorites] = await Promise.all([
+    db.from("gestion_jd_client_requests")
+      .select("*, unit:gestion_jd_lista_precios(id,brand,unit,year_label,cash_price,list_price,currency)")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(30),
+    db.from("gestion_jd_service_records")
+      .select("vehicle_id,fecha,kilometros,tipo,source,created_at,descripcion")
+      .eq("client_id", clientId)
+      .eq("source", "cliente")
+      .order("created_at", { ascending: false })
+      .limit(30),
+    db.from("gestion_jd_favorites")
+      .select("price_list_id,created_at,unit:gestion_jd_lista_precios(brand,unit,year_label)")
+      .eq("client_id", clientId)
+      .order("created_at", { ascending: false })
+      .limit(30),
+  ]);
+  for (const result of [requests, records, favorites]) if (result.error) throw new Error(result.error.message);
+  return {
+    requests: (requests.data ?? []) as ClientRequest[],
+    records: (records.data ?? []) as MiJdActivity["records"],
+    favorites: (favorites.data ?? []) as unknown as MiJdActivity["favorites"],
+  };
+}
+
 /** Genera un codigo nuevo (invalida el anterior y cierra las sesiones abiertas del cliente). */
 export async function issueMiJdCode(clientId: string): Promise<{ code: string; expiresAt: string }> {
   const { data, error } = await client().rpc("mi_jd_issue_activation", { p_client_id: clientId });
@@ -90,10 +201,13 @@ export async function setDocumentVisibleToClient(documentId: string, visible: bo
 
 // Solicitudes ---------------------------------------------------------------------------------
 
+const REQUEST_SELECT =
+  "*, client:gestion_jd_clients(id,nombre,dni,celular,telefono), vehicle:gestion_jd_vehicles(id,brand,model,license_plate,year), unit:gestion_jd_lista_precios(id,brand,unit,year_label,cash_price,list_price,currency,photo_url)";
+
 export async function listClientRequests(): Promise<ClientRequest[]> {
   const { data, error } = await client()
     .from("gestion_jd_client_requests")
-    .select("*, client:gestion_jd_clients(id,nombre,dni,celular,telefono), vehicle:gestion_jd_vehicles(id,brand,model,license_plate,year), unit:gestion_jd_lista_precios(id,brand,unit,year_label,cash_price,list_price,currency)")
+    .select(REQUEST_SELECT)
     .order("created_at", { ascending: false })
     .limit(300);
   if (error) throw new Error(error.message);
@@ -204,6 +318,12 @@ export type MiJdSummary = {
   sinFotos: number;
   autos: number;
   autosConRegistros: number;
+  /** Clientes con un auto comprado (operacion finalizada). */
+  compradores: number;
+  /** De esos, cuantos todavia no activaron la app. */
+  compradoresSinApp: number;
+  /** Ultimas activaciones de la app, para la actividad reciente. */
+  activaciones: Array<{ clientId: string; nombre: string; at: string }>;
 };
 
 async function countRequests(estado: ClientRequestState) {
@@ -221,9 +341,9 @@ export async function getMiJdSummary(): Promise<MiJdSummary> {
   const [nuevas, enCurso, clients, units, ops, records] = await Promise.all([
     countRequests("nueva"),
     countRequests("en_curso"),
-    db.from("gestion_jd_clients").select("id").eq("app_source", "gestion_jd"),
+    db.from("gestion_jd_clients").select("id,nombre").eq("app_source", "gestion_jd"),
     db.from("gestion_jd_lista_precios").select("id,control_mark,photos,photo_url").eq("is_public", true),
-    db.from("gestion_jd_operations").select("vehicle_id").eq("app_source", "gestion_jd").eq("status", "finalizada").not("vehicle_id", "is", null),
+    db.from("gestion_jd_operations").select("vehicle_id,client_id").eq("app_source", "gestion_jd").eq("status", "finalizada").not("vehicle_id", "is", null),
     db.from("gestion_jd_service_records").select("vehicle_id").limit(5000),
   ]);
   for (const result of [clients, units, ops, records]) if (result.error) throw new Error(result.error.message);
@@ -232,6 +352,9 @@ export async function getMiJdSummary(): Promise<MiJdSummary> {
   const shown = (units.data ?? []).filter((row) => !isSoldMark(row.control_mark as string | null));
   const vehicles = new Set((ops.data ?? []).map((row) => String(row.vehicle_id)));
   const withRecords = new Set((records.data ?? []).map((row) => String(row.vehicle_id)));
+  const names = new Map((clients.data ?? []).map((row) => [String(row.id), String(row.nombre ?? "")]));
+  const activated = new Set(accounts.filter((a) => a.activatedAt).map((a) => a.clientId));
+  const buyers = new Set((ops.data ?? []).map((row) => String(row.client_id ?? "")).filter((id) => names.has(id)));
   return {
     clientes: clientIds.length,
     nuevas,
@@ -242,7 +365,60 @@ export async function getMiJdSummary(): Promise<MiJdSummary> {
     sinFotos: shown.filter((row) => !((row.photos as string[] | null)?.length || row.photo_url)).length,
     autos: vehicles.size,
     autosConRegistros: [...vehicles].filter((id) => withRecords.has(id)).length,
+    compradores: buyers.size,
+    compradoresSinApp: [...buyers].filter((id) => !activated.has(id)).length,
+    activaciones: accounts
+      .filter((a) => a.activatedAt)
+      .sort((a, b) => String(b.activatedAt).localeCompare(String(a.activatedAt)))
+      .slice(0, 8)
+      .map((a) => ({ clientId: a.clientId, nombre: names.get(a.clientId) ?? "Cliente", at: a.activatedAt as string })),
   };
+}
+
+export type MiJdFeedEntry =
+  | { kind: "request"; at: string; clientId: string; clientName: string; request: ClientRequest }
+  | { kind: "record"; at: string; clientId: string; clientName: string; vehicleId: string; tipo: ServiceRecordType; kilometros: number | null }
+  | { kind: "favorite"; at: string; clientId: string; clientName: string; unitId: string; unitLabel: string }
+  | { kind: "activation"; at: string; clientId: string; clientName: string };
+
+type Named = { id: string; nombre: string } | null;
+
+/** Lo ultimo que hicieron los clientes en la app (sin las activaciones, que vienen en el resumen). */
+export async function getMiJdFeed(): Promise<MiJdFeedEntry[]> {
+  const db = client();
+  const [requests, records, favorites] = await Promise.all([
+    db.from("gestion_jd_client_requests").select(REQUEST_SELECT).order("created_at", { ascending: false }).limit(12),
+    db.from("gestion_jd_service_records")
+      .select("vehicle_id,tipo,kilometros,created_at,client:gestion_jd_clients(id,nombre)")
+      .eq("source", "cliente")
+      .order("created_at", { ascending: false })
+      .limit(8),
+    db.from("gestion_jd_favorites")
+      .select("price_list_id,created_at,client:gestion_jd_clients(id,nombre),unit:gestion_jd_lista_precios(brand,unit,year_label)")
+      .order("created_at", { ascending: false })
+      .limit(8),
+  ]);
+  for (const result of [requests, records, favorites]) if (result.error) throw new Error(result.error.message);
+  const out: MiJdFeedEntry[] = [];
+  for (const r of (requests.data ?? []) as ClientRequest[]) {
+    out.push({ kind: "request", at: r.created_at, clientId: r.client_id, clientName: r.client?.nombre ?? "Cliente", request: r });
+  }
+  for (const row of (records.data ?? []) as unknown as Array<{ vehicle_id: string; tipo: ServiceRecordType; kilometros: number | null; created_at: string; client: Named }>) {
+    if (!row.client) continue;
+    out.push({ kind: "record", at: row.created_at, clientId: row.client.id, clientName: row.client.nombre, vehicleId: row.vehicle_id, tipo: row.tipo, kilometros: row.kilometros });
+  }
+  for (const row of (favorites.data ?? []) as unknown as Array<{ price_list_id: string; created_at: string; client: Named; unit: { brand: string; unit: string; year_label: string | null } | null }>) {
+    if (!row.client) continue;
+    out.push({
+      kind: "favorite",
+      at: row.created_at,
+      clientId: row.client.id,
+      clientName: row.client.nombre,
+      unitId: row.price_list_id,
+      unitLabel: row.unit ? [row.unit.brand, row.unit.unit, row.unit.year_label].filter(Boolean).join(" ") : "una unidad",
+    });
+  }
+  return out;
 }
 
 export type ServiceRecordSummary = Pick<ServiceRecord, "vehicle_id" | "fecha" | "kilometros" | "tipo" | "source" | "created_at">;
@@ -322,6 +498,14 @@ export function normalizeMiJdConfig(raw: unknown): MiJdConfig {
     precio_catalogo: prices.includes(data.precio_catalogo as MiJdCatalogPrice)
       ? (data.precio_catalogo as MiJdCatalogPrice)
       : DEFAULT_MI_JD_CONFIG.precio_catalogo,
+    respuestas: (Array.isArray(data.respuestas) ? data.respuestas : [])
+      .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>) : {}))
+      .map((r) => ({
+        titulo: String(r.titulo ?? "").trim(),
+        texto: String(r.texto ?? "").trim(),
+        tipo: (Object.keys(CLIENT_REQUEST_LABELS).includes(String(r.tipo)) ? r.tipo : "") as MiJdQuickReply["tipo"],
+      }))
+      .filter((r) => r.titulo && r.texto),
   };
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, Loader2, MapPin, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Loader2, MapPin, MessageSquareText, Plus, RotateCcw, Save, Trash2 } from "lucide-react";
 import { FormField } from "@/components/shared/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,7 +9,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/utils";
 import { MI_JD_ANDROID_PACKAGE, miJdActivationUrl } from "@/lib/miJd";
 import { getMiJdConfig, saveMiJdConfig } from "@/services/miJdService";
-import { DEFAULT_MI_JD_CONFIG, type MiJdCatalogPrice, type MiJdConfig } from "@/types/miJd";
+import { CLIENT_REQUEST_LABELS, DEFAULT_MI_JD_CONFIG, DEFAULT_QUICK_REPLIES, type MiJdCatalogPrice, type MiJdConfig, type MiJdQuickReply } from "@/types/miJd";
+import { REQUEST_META } from "./requestMeta";
 
 /** Sucursal en el formulario: horarios y telefonos como texto, uno por linea. */
 type SucursalForm = { nombre: string; direccion: string; mapa: string; horarios: string; telefonos: string };
@@ -20,6 +21,7 @@ type Form = {
   service_km: string;
   service_meses: string;
   precio_catalogo: MiJdCatalogPrice;
+  respuestas: MiJdQuickReply[];
 };
 
 const EMPTY_SUCURSAL: SucursalForm = { nombre: "", direccion: "", mapa: "", horarios: "", telefonos: "" };
@@ -31,6 +33,7 @@ function toForm(config: MiJdConfig): Form {
     service_km: String(config.service_km),
     service_meses: String(config.service_meses),
     precio_catalogo: config.precio_catalogo,
+    respuestas: config.respuestas.map((r) => ({ ...r })),
   };
 }
 
@@ -49,6 +52,9 @@ function fromForm(form: Form): MiJdConfig {
     service_km: Number(form.service_km.replace(/\D/g, "")) || DEFAULT_MI_JD_CONFIG.service_km,
     service_meses: Number(form.service_meses.replace(/\D/g, "")) || DEFAULT_MI_JD_CONFIG.service_meses,
     precio_catalogo: form.precio_catalogo,
+    respuestas: form.respuestas
+      .map((r) => ({ titulo: r.titulo.trim(), texto: r.texto.trim(), tipo: r.tipo }))
+      .filter((r) => r.titulo && r.texto),
   };
 }
 
@@ -95,6 +101,67 @@ function AppInfo() {
           DNI y código de 6 números que vence en 30 días; con el código el cliente crea su contraseña. Un código nuevo cierra su sesión. Puede entrar con huella o Face ID si lo activa.
         </InfoRow>
         <InfoRow label="Avisos al cliente">Notificación al celular cuando se responde una solicitud suya y cuando se publica su auto en consignación.</InfoRow>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Respuestas rapidas de Solicitudes. Vacias: se usan las de fabrica. */
+function QuickRepliesCard({ value, onChange }: { value: MiJdQuickReply[]; onChange: (next: MiJdQuickReply[]) => void }) {
+  const custom = value.length > 0;
+  const update = (index: number, patch: Partial<MiJdQuickReply>) => onChange(value.map((r, i) => (i === index ? { ...r, ...patch } : r)));
+  return (
+    <Card>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-950"><MessageSquareText className="h-5 w-5 text-slate-400" />Respuestas rápidas</h2>
+            <p className="text-sm text-slate-500">
+              Aparecen en Solicitudes para responder con un clic. <code className="rounded bg-slate-100 px-1 text-xs">{"{nombre}"}</code> y{" "}
+              <code className="rounded bg-slate-100 px-1 text-xs">{"{auto}"}</code> se completan solos.
+            </p>
+          </div>
+          {custom ? (
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={() => onChange([])}><RotateCcw className="mr-2 h-4 w-4" />Volver a las de fábrica</Button>
+              <Button variant="outline" onClick={() => onChange([...value, { titulo: "", texto: "", tipo: "" }])}><Plus className="mr-2 h-4 w-4" />Agregar</Button>
+            </div>
+          ) : (
+            <Button variant="outline" onClick={() => onChange(DEFAULT_QUICK_REPLIES.map((r) => ({ ...r })))}>Personalizar</Button>
+          )}
+        </div>
+        {custom ? (
+          <div className="space-y-2">
+            {value.map((r, index) => (
+              <div key={index} className="grid items-start gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[180px_180px_1fr_auto]">
+                <Input value={r.titulo} onChange={(e) => update(index, { titulo: e.target.value })} placeholder="Título del botón" />
+                <Select value={r.tipo} onChange={(e) => update(index, { tipo: e.target.value as MiJdQuickReply["tipo"] })}>
+                  <option value="">Para todas</option>
+                  {Object.entries(CLIENT_REQUEST_LABELS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </Select>
+                <Textarea rows={2} className="min-h-0" value={r.texto} onChange={(e) => update(index, { texto: e.target.value })} placeholder="Hola {nombre}, …" />
+                <Button variant="ghost" className="px-2 text-red-600" title="Quitar" onClick={() => onChange(value.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4" /></Button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-2 md:grid-cols-2">
+            {DEFAULT_QUICK_REPLIES.map((r) => {
+              const meta = r.tipo ? REQUEST_META[r.tipo] : null;
+              return (
+                <div key={r.titulo} className="rounded-xl bg-slate-50 p-3">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                    {r.titulo}
+                    <span className={meta ? `rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${meta.chip}` : "rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-500 ring-1 ring-inset ring-slate-200"}>
+                      {meta ? meta.label : "Todas"}
+                    </span>
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">{r.texto}</p>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -263,6 +330,8 @@ export function ConfigTab() {
           </div>
         </CardContent>
       </Card>
+
+      <QuickRepliesCard value={form.respuestas} onChange={(next) => set("respuestas", next)} />
 
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {notice ? <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p> : null}
