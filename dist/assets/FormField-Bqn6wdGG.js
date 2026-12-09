@@ -1,1 +1,0 @@
-import{t as e}from"./jsx-runtime-BoScwKQ8.js";import{t}from"./utils-aHSDgL8v.js";var n=e();function r({label:e,hint:r,className:i,children:a}){return(0,n.jsxs)(`label`,{className:t(`grid gap-2 text-sm font-medium text-slate-700`,i),children:[(0,n.jsx)(`span`,{children:e}),a,r?(0,n.jsx)(`span`,{className:`text-xs font-normal text-slate-500`,children:r}):null]})}export{r as t};

@@ -1,1 +1,0 @@
-import"./chunk-CaILmz35.js";import{n as e,t}from"./jsx-runtime-BoScwKQ8.js";import{t as n}from"./utils-aHSDgL8v.js";e();var r=t();function i({className:e,...t}){return(0,r.jsx)(`input`,{type:`checkbox`,className:n(`h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-400`,e),...t})}export{i as t};

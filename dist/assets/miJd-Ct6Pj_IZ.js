@@ -1,1 +1,0 @@
-var e={service:`Service`,reparacion:`Reparación`,cubiertas:`Cubiertas`,bateria:`Batería`,vtv:`VTV`,km:`Kilometraje`,otro:`Otro`},t={postventa:`Postventa`,reclamo:`Reclamo`,tasacion:`Tasación`,consulta_unidad:`Consulta por unidad`,consignacion:`Consignación`};export{e as n,t};
