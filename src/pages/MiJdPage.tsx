@@ -42,26 +42,29 @@ function Stat({ icon: Icon, label, value, hint, onClick, children }: { icon: Luc
 }
 
 function TodoCard({ tone, icon: Icon, count, title, action, onClick }: { tone: "brand" | "amber" | "slate"; icon: LucideIcon; count: number; title: string; action: string; onClick: () => void }) {
+  // Apilada (icono y accion arriba, numero y texto abajo): no se aprieta en pantallas angostas.
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        "flex items-center gap-4 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md",
+        "flex flex-col gap-3 rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md",
         tone === "brand" && "bg-[#ff0a8a] text-white",
         tone === "amber" && "bg-amber-50 text-amber-950 ring-1 ring-inset ring-amber-200",
         tone === "slate" && "bg-white text-slate-900 ring-1 ring-inset ring-slate-200",
       )}
     >
-      <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-2xl", tone === "brand" ? "bg-white/20" : tone === "amber" ? "bg-amber-100" : "bg-slate-100")}>
-        <Icon className="h-6 w-6" />
+      <span className="flex w-full items-center justify-between gap-3">
+        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", tone === "brand" ? "bg-white/20" : tone === "amber" ? "bg-amber-100" : "bg-slate-100")}>
+          <Icon className="h-5 w-5" />
+        </span>
+        <span className={cn("inline-flex shrink-0 items-center gap-1 text-sm font-semibold", tone === "brand" ? "text-white" : "text-slate-700")}>
+          {action}<ChevronRight className="h-4 w-4" />
+        </span>
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-2xl font-bold leading-none">{count}</span>
+      <span>
+        <span className="block text-3xl font-bold leading-none">{count}</span>
         <span className="mt-1 block text-sm font-medium opacity-90">{title}</span>
-      </span>
-      <span className={cn("inline-flex shrink-0 items-center gap-1 text-sm font-semibold", tone === "brand" ? "text-white" : "text-slate-700")}>
-        {action}<ChevronRight className="h-4 w-4" />
       </span>
     </button>
   );
@@ -135,7 +138,7 @@ function ResumenTab({ summary, error, go }: { summary: MiJdSummary | null; error
         todo.length ? (
           <section className="space-y-2">
             <h2 className="text-sm font-semibold text-slate-900">Para hacer</h2>
-            <div className="grid gap-3 lg:grid-cols-3">{todo}</div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{todo}</div>
           </section>
         ) : (
           <p className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200">
@@ -144,7 +147,7 @@ function ResumenTab({ summary, error, go }: { summary: MiJdSummary | null; error
         )
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Stat icon={Users} label="Clientes con la app" value={n(summary?.activas)} hint={summary ? `${summary.pendientes} con código sin usar` : undefined} onClick={() => go("clientes", { filtro: "activa" })}>
           {summary && summary.compradores ? (
             <div className="mt-3 space-y-1">
@@ -160,7 +163,7 @@ function ResumenTab({ summary, error, go }: { summary: MiJdSummary | null; error
         <Stat icon={CarFront} label="Autos en libretas" value={n(summary?.autos)} hint={summary ? `${summary.autosConRegistros} con registros` : undefined} onClick={() => go("autos")} />
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_320px]">
+      <div className="grid items-start gap-4 xl:grid-cols-[1fr_320px]">
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="mb-2 flex items-center justify-between px-2">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900"><Activity className="h-4 w-4 text-slate-400" />Actividad reciente en la app</h2>
