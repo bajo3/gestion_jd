@@ -1,6 +1,7 @@
 import { readDniFromImage, type DniData } from "@/lib/dniBarcode";
 import { generateId } from "@/lib/utils";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type DniSide = "frente" | "dorso";
 
@@ -61,7 +62,7 @@ async function readWithAi(photos: DniPhoto[]): Promise<DniData> {
   );
   const response = await fetch(SCAN_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...crmAuthHeaders() },
     body: JSON.stringify({ images }),
   });
   const body = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; dni?: DniData } | null;

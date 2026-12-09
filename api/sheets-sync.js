@@ -1,4 +1,5 @@
 import { createSign } from "node:crypto";
+import { requireCrmSession } from "./_crm/session.js";
 
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 const SHEETS_SCOPE = "https://www.googleapis.com/auth/spreadsheets";
@@ -279,6 +280,7 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
+  if (!requireCrmSession(request, response)) return;
 
   try {
     const result = await syncPriceListToSheet(request.body ?? {});

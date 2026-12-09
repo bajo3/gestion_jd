@@ -1,6 +1,7 @@
 import { createVehicle, getVehicleById, listVehicles, updateVehicle } from "@/services/vehiclesService";
 import type { Vehicle, VehicleInput, VehicleStatus } from "@/types/vehicles";
 import { localIsoDate } from "@/lib/utils";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type AssistantDraft = {
   values: Partial<VehicleInput>;
@@ -453,6 +454,7 @@ async function parseWithGlm(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...crmAuthHeaders(),
       },
       body: JSON.stringify({
         message: text,

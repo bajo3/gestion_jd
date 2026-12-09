@@ -8,6 +8,7 @@ import { syncPriceListToSheet } from "./api/sheets-sync.js";
 import { scanBoleto } from "./api/boleto-scan.js";
 import { scanDni } from "./api/dni-scan.js";
 import { completeDatero } from "./api/datero-ai.js";
+import { crmLogin } from "./api/crm-login.js";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
@@ -75,6 +76,10 @@ export default defineConfig(({ mode }) => {
                 }),
               );
           }
+
+          server.middlewares.use("/api/crm-login", async (request, response) => {
+            handlePost(request, response, crmLogin);
+          });
 
           server.middlewares.use("/api/ai-assistant", async (request, response) => {
             handlePost(request, response, parseAssistantWithGlm);

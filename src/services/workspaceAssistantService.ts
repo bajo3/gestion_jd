@@ -6,6 +6,7 @@ import { listRecentDocuments, normalizePlate, searchDocuments } from "@/services
 import { isPostSaleAlertType } from "@/types/commercialAlerts";
 import type { Vehicle } from "@/types/vehicles";
 import { localIsoDate } from "@/lib/utils";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type WorkspaceAssistantAction = {
   ok: boolean;
@@ -402,6 +403,7 @@ export async function askWorkspaceAssistant(message: string): Promise<WorkspaceA
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...crmAuthHeaders(),
       },
       body: JSON.stringify({
         message,

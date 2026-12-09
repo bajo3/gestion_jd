@@ -7,6 +7,7 @@ import { attachFilesToVehicle, createVehicle, listVehicles, updateVehicle } from
 import type { CompraVentaFormValues } from "@/types/forms";
 import type { StoredDocument } from "@/types/documents";
 import type { Vehicle, VehicleInput } from "@/types/vehicles";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type BoletoPerson = {
   nombre: string;
@@ -129,7 +130,7 @@ export async function scanBoletoFile(file: File): Promise<BoletoExtraction> {
 
   const response = await fetch(SCAN_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...crmAuthHeaders() },
     body: JSON.stringify({ fileName: file.name, mediaType, data: await blobToBase64(blob) }),
   });
 

@@ -5,6 +5,8 @@
 //
 // Usa Anthropic si esta ANTHROPIC_API_KEY; si no, el modelo GLM de Z.ai (ZAI_API_KEY).
 // Al modelo no le llegan nombre, DNI ni domicilio del cliente: solo la operacion.
+import { requireCrmSession } from "./_crm/session.js";
+
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
@@ -281,6 +283,7 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
+  if (!requireCrmSession(request, response)) return;
 
   try {
     const result = await completeDatero(request.body ?? {});
