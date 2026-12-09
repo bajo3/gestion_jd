@@ -7,6 +7,8 @@ import { VehicleFiles } from "@/components/vehicles/VehicleFiles";
 import { VehicleMissingSaleData } from "@/components/vehicles/MissingSaleDataAlert";
 import { VehicleSalePanel } from "@/components/vehicles/VehicleSalePanel";
 import { VehicleTimeline } from "@/components/vehicles/VehicleTimeline";
+import { VehicleServiceBook } from "@/components/mijd/VehicleServiceBook";
+import { setDocumentVisibleToClient } from "@/services/miJdService";
 import { Button } from "@/components/ui/button";
 import { listCommercialAlerts } from "@/services/commercialAlertsService";
 import { uploadVehicleFile } from "@/services/filesService";
@@ -93,6 +95,10 @@ export function VehicleDetailPage() {
                 Adjuntar
               </Button>
             }
+            onToggleVisible={async (file: VehicleFile, visible: boolean) => {
+              await setDocumentVisibleToClient(file.id, visible);
+              refreshVehicle();
+            }}
             onDelete={async (file: VehicleFile) => {
               const confirmed = window.confirm(`¿Querés borrar el archivo "${file.fileName}"?`);
               if (!confirmed) return;
@@ -124,7 +130,10 @@ export function VehicleDetailPage() {
           </VehicleFiles>
           </div>
         </div>
-        <VehicleTimeline vehicle={vehicle} />
+        <div className="space-y-6">
+          <VehicleServiceBook vehicleId={vehicle.id} />
+          <VehicleTimeline vehicle={vehicle} />
+        </div>
       </div>
     </div>
   );

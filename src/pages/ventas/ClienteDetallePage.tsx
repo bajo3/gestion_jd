@@ -1,5 +1,6 @@
 import { DniPhotoLinks } from "@/components/documents/DniPhotoLinks";
 import { DniPhotos } from "@/components/documents/DniPhotos";
+import { MiJdAccessCard } from "@/components/mijd/MiJdAccessCard";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, CarFront, ExternalLink, FileText, IdCard, Loader2, ReceiptText, ShoppingCart, UserRound } from "lucide-react";
@@ -198,6 +199,8 @@ export function ClienteDetallePage() {
       </div>
 
       <Card><CardContent className="space-y-4"><div className="flex items-center gap-2"><UserRound className="h-5 w-5 text-fuchsia-600" /><h2 className="text-lg font-semibold text-slate-950">Datos del cliente</h2></div><dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4">{[["DNI", client.dni], ["CUIL / CUIT", client.cuil], ["Teléfono", client.telefono || client.celular], ["Email", client.email], ["Domicilio", client.domicilio], ["Localidad", client.localidad], ["Provincia", client.provincia], ["Estado civil", client.estadoCivil], ["Condición fiscal", client.condicionFiscal], ["Fecha de nacimiento", client.fechaNacimiento ? formatDate(client.fechaNacimiento) : ""]].map(([label, value]) => <div key={label}><dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</dt><dd className="mt-1 break-words text-slate-800">{value || "Sin dato"}</dd></div>)}</dl></CardContent></Card>
+
+      <MiJdAccessCard clientId={client.id} clientName={client.nombre} dni={client.dni} phone={client.celular || client.telefono} />
 
       <ClientDniCard client={client} documents={documents} onSaved={(updated) => setProfile((current) => (current ? { ...current, client: updated } : current))} />
 

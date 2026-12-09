@@ -21,7 +21,17 @@ const ALERT_TYPE_LABELS = {
   post_sale_30_days: "postventa 30 días",
   post_sale_6_months: "postventa 6 meses",
   post_sale_12_months: "postventa 12 meses",
+  renewal_18_months: "renovación 18 meses",
+  km_update: "pedir km",
+  service_due: "service próximo",
+  price_drop: "bajó un favorito",
 };
+
+// Mi JD: mismas reglas que mi-jd/src/lib/reminders.ts (si cambia una, cambiar la otra).
+const SERVICE_RULE = { km: 10000, months: 12 };
+const SERVICE_NOTICE_DAYS = 15;
+const KM_UPDATE_DAYS = 90;
+const REQUEST_TYPE_LABELS = { postventa: "postventa", reclamo: "reclamo", tasacion: "tasación", consulta_unidad: "consulta por unidad" };
 
 function getConfig() {
   return {
@@ -182,10 +192,45 @@ function postSaleSteps(saleDate, today) {
     { type: "post_sale_30_days", date: addDays(saleDate, 30) },
     { type: "post_sale_6_months", date: addMonths(saleDate, 6) },
     { type: "post_sale_12_months", date: addMonths(saleDate, 12) },
-  ].filter((step) => step.date && (step.type === "post_sale_12_months" || step.date >= oldestAllowed));
+    { type: "renewal_18_months", date: addMonths(saleDate, 18) },
+  ].filter((step) => step.date && (step.type === "post_sale_12_months" || step.type === "renewal_18_months" || step.date >= oldestAllowed));
 }
 
-function alertsToCreate(vehicles, alerts, today) {
+/**
+ * Seguimientos que dependen de la libreta de Mi JD (se repiten: uno abierto por auto a la vez).
+ * - km_update: hace KM_UPDATE_DAYS que no hay km cargados (ni desde la entrega), y el ultimo pedido fue hace mas de eso.
+ * - service_due: con al menos un service en la libreta, el proximo vence por fecha o por km.
+ */
+function libretaAlerts(vehicle, records, alerts, today, name, phone) {
+  const created = [];
+  const own = alerts.filter((alert) => alert.vehicle_id === vehicle.id);
+  const open = (type) => own.some((alert) => alert.alert_type === type && (alert.status === "pending" || alert.status === "postponed"));
+  const lastOf = (type) => own.filter((alert) => alert.alert_type === type).map((alert) => alert.alert_date).sort().pop() || "";
+  const mine = records.filter((record) => record.vehicle_id === vehicle.id).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  const delivered = vehicle.exit_date ? String(vehicle.exit_date).slice(0, 10) : "";
+
+  const lastKm = mine.find((record) => record.kilometros !== null && record.kilometros !== undefined);
+  const kmBase = lastKm?.fecha || delivered;
+  const lastAsk = lastOf("km_update");
+  if (kmBase && addDays(kmBase, KM_UPDATE_DAYS) <= today && !open("km_update") && (!lastAsk || addDays(lastAsk, KM_UPDATE_DAYS) <= today)) {
+    created.push({ vehicle_id: vehicle.id, client_name: name, client_phone: phone, alert_type: "km_update", alert_date: today, status: "pending" });
+  }
+
+  const lastService = mine.find((record) => record.tipo === "service");
+  if (lastService && !open("service_due")) {
+    const dueDate = addMonths(lastService.fecha, SERVICE_RULE.months);
+    const currentKm = Math.max(Number(vehicle.kilometers) || 0, ...mine.map((record) => Number(record.kilometros) || 0));
+    const kmDue = lastService.kilometros !== null && lastService.kilometros !== undefined && currentKm >= lastService.kilometros + SERVICE_RULE.km - 1000;
+    const notice = addDays(dueDate, -SERVICE_NOTICE_DAYS);
+    const alreadyForThisService = lastOf("service_due") >= lastService.fecha;
+    if (!alreadyForThisService && (kmDue || notice <= today)) {
+      created.push({ vehicle_id: vehicle.id, client_name: name, client_phone: phone, alert_type: "service_due", alert_date: kmDue ? today : notice, status: "pending" });
+    }
+  }
+  return created;
+}
+
+export function alertsToCreate(vehicles, alerts, today, records = []) {
   const existing = new Set(alerts.filter((alert) => alert.vehicle_id).map((alert) => `${alert.vehicle_id}|${alert.alert_type}`));
   const created = [];
 
@@ -205,6 +250,8 @@ function alertsToCreate(vehicles, alerts, today) {
       const date = addMonths(String(vehicle.credit_start_date).slice(0, 10), 9);
       if (date) created.push({ vehicle_id: vehicle.id, client_name: name, client_phone: phone, alert_type: "credit_installment_10", alert_date: date, status: "pending" });
     }
+
+    if (name && phone) created.push(...libretaAlerts(vehicle, records, alerts, today, name, phone));
   }
 
   return created;
@@ -242,7 +289,7 @@ function section(title, lines) {
 }
 
 function buildMessage(summary, appUrl) {
-  const total = summary.leads.length + summary.birthdays.length + summary.followups.length + summary.quotes.length + summary.missingSales.length + summary.pendings.length;
+  const total = (summary.appRequests?.length || 0) + summary.leads.length + summary.birthdays.length + summary.followups.length + summary.quotes.length + summary.missingSales.length + summary.pendings.length;
   const date = new Intl.DateTimeFormat("es-AR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
 
   if (!total) {
@@ -252,6 +299,7 @@ function buildMessage(summary, appUrl) {
   return [
     `Jesús Díaz Automotores · ${date}`,
     `Qué hacer hoy: ${total} ${total === 1 ? "tarea" : "tareas"}`,
+    ...section("Solicitudes de Mi JD sin atender", (summary.appRequests || []).map((item) => `${item.name} · ${item.type} (${ago(item.days)})`)),
     ...section("Leads sin contestar", summary.leads.map((lead) => `${lead.name} (${ago(lead.days)})`)),
     ...section("Cumpleaños", summary.birthdays.map((item) => `${item.name} (${item.days === 0 ? "hoy" : item.days === 1 ? "ayer" : `hace ${item.days} días`})`)),
     ...section("Seguimientos vencidos", summary.followups.map((item) => `${item.name} · ${item.type} (venció ${ago(item.days)})`)),
@@ -298,7 +346,7 @@ export async function runDailyRoutine(options = {}) {
   const errors = [];
   const source = `app_source=eq.${APP_SOURCE}`;
 
-  const [vehicles, alerts, leads, quotes, operations, clients, pendings] = await Promise.all([
+  const [vehicles, alerts, leads, quotes, operations, clients, pendings, serviceRecords, appRequests] = await Promise.all([
     safe("autos", db(`gestion_jd_vehicles?select=id,brand,model,license_plate,status,exit_date,sale_price,buyer_name,buyer_phone,has_credit,credit_start_date,credit_total_installments&${source}`), errors),
     safe("seguimientos", db("commercial_alerts?select=id,vehicle_id,client_name,alert_type,alert_date,status"), errors),
     safe("leads", db("meli_leads?select=lead_key,source,buyer_name,status,date_created,raw_json"), errors),
@@ -306,10 +354,12 @@ export async function runDailyRoutine(options = {}) {
     safe("operaciones", db(`gestion_jd_operations?select=id,status&${source}`), errors),
     safe("clientes", db(`gestion_jd_clients?select=id,nombre,fecha_nacimiento&${source}`), errors),
     safe("pendientes", db(`gestion_jd_pendientes?select=id,title,completed_at&${source}`), errors),
+    safe("libreta", db("gestion_jd_service_records?select=vehicle_id,fecha,kilometros,tipo"), errors),
+    safe("solicitudes", db("gestion_jd_client_requests?select=id,tipo,created_at,client:gestion_jd_clients(nombre)&estado=eq.nueva&order=created_at.asc"), errors),
   ]);
 
   // 1. Seguimientos que faltan.
-  const newAlerts = alertsToCreate(vehicles, alerts, todayInArgentina());
+  const newAlerts = alertsToCreate(vehicles, alerts, todayInArgentina(), serviceRecords);
   let createdAlerts = 0;
   if (newAlerts.length && !dryRun) {
     try {
@@ -356,6 +406,11 @@ export async function runDailyRoutine(options = {}) {
       .map((vehicle) => ({ name: vehicleName(vehicle), missing: missingSaleFields(vehicle) }))
       .filter((item) => item.missing.length),
     pendings: pendings.filter((item) => !item.completed_at).map((item) => ({ title: text(item.title) })),
+    appRequests: appRequests.map((item) => ({
+      name: text(item.client?.nombre) || "Cliente",
+      type: REQUEST_TYPE_LABELS[item.tipo] || "consulta",
+      days: daysSince(item.created_at),
+    })),
     createdAlerts,
   };
 
@@ -374,6 +429,7 @@ export async function runDailyRoutine(options = {}) {
       quotes: summary.quotes.length,
       missingSales: summary.missingSales.length,
       pendings: summary.pendings.length,
+      appRequests: summary.appRequests.length,
       alertsToCreate: newAlerts.length,
       alertsCreated: createdAlerts,
     },

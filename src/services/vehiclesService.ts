@@ -73,6 +73,7 @@ async function fetchSupabaseVehicles(): Promise<Vehicle[] | null> {
             fileUrl: file.file_url ?? undefined,
             category: file.category,
             notes: file.notes ?? "",
+            visibleToClient: Boolean(file.visible_cliente),
             createdAt: file.created_at,
           }),
         ),

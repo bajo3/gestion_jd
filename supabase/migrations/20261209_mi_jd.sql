@@ -169,3 +169,39 @@ drop policy if exists "allow gestion_jd client requests" on public.gestion_jd_cl
 create policy "allow gestion_jd client requests" on public.gestion_jd_client_requests for all using (true) with check (true);
 drop policy if exists "allow gestion_jd favorites" on public.gestion_jd_favorites;
 create policy "allow gestion_jd favorites" on public.gestion_jd_favorites for all using (true) with check (true);
+
+-- Baja de precio de una unidad en favoritos: un seguimiento por cliente (Fase 3 de Mi JD).
+-- Solo si baja el precio que se muestra (contado o, si no hay, lista) respecto del anterior.
+create or replace function public.mi_jd_price_drop_alerts() returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_old numeric := coalesce(old.cash_price, old.list_price);
+  v_new numeric := coalesce(new.cash_price, new.list_price);
+  v_unit text := trim(concat_ws(' ', new.brand, new.unit, new.year_label));
+begin
+  if v_old is null or v_new is null or v_new >= v_old or not new.is_public then
+    return new;
+  end if;
+  insert into public.commercial_alerts (client_id, client_name, client_phone, alert_type, alert_date, status, message_template, notes)
+  select c.id, c.nombre, coalesce(nullif(c.celular, ''), c.telefono), 'price_drop', current_date, 'pending',
+         'Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. El ' || v_unit
+           || ' que guardaste en Mi JD bajó de precio: ahora está ' || new.currency || ' ' || replace(to_char(v_new, 'FM999G999G999'), ',', '.') || '. ¿Querés verlo?',
+         'Unidad: ' || v_unit || ' · antes ' || replace(to_char(v_old, 'FM999G999G999'), ',', '.')
+  from public.gestion_jd_favorites f
+  join public.gestion_jd_clients c on c.id = f.client_id
+  where f.price_list_id = new.id
+    and coalesce(nullif(c.celular, ''), c.telefono, '') <> ''
+    and not exists (
+      select 1 from public.commercial_alerts a
+      where a.client_id = c.id and a.alert_type = 'price_drop' and a.status in ('pending', 'postponed')
+        and a.notes like 'Unidad: ' || v_unit || '%'
+    );
+  return new;
+end;
+$$;
+drop trigger if exists mi_jd_price_drop on public.gestion_jd_lista_precios;
+create trigger mi_jd_price_drop after update of cash_price, list_price on public.gestion_jd_lista_precios
+  for each row execute function public.mi_jd_price_drop_alerts();

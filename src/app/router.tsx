@@ -51,6 +51,7 @@ const NotasVersionPage = lazy(() => import("@/pages/NotasVersionPage").then((m) 
 const PendientesPage = lazy(() => import("@/pages/PendientesPage").then((m) => ({ default: m.PendientesPage })));
 const LeadsPage = lazy(() => import("@/pages/LeadsPage").then((m) => ({ default: m.LeadsPage })));
 const ConsultasPage = lazy(() => import("@/pages/ConsultasPage").then((m) => ({ default: m.ConsultasPage })));
+const SolicitudesPage = lazy(() => import("@/pages/SolicitudesPage").then((m) => ({ default: m.SolicitudesPage })));
 const ListaPreciosPage = lazy(() =>
   import("@/pages/precios/ListaPreciosPage").then((m) => ({ default: m.ListaPreciosPage })),
 );
@@ -100,6 +101,7 @@ export function Router() {
           <Route path="/boletos" element={<BoletosPage />} />
           <Route path="/leads" element={<LeadsPage />} />
           <Route path="/consultas" element={<ConsultasPage />} />
+          <Route path="/solicitudes" element={<SolicitudesPage />} />
           <Route path="/lista-precios" element={<ListaPreciosPage />} />
           <Route path="/infracciones" element={<InfraccionesPage />} />
           <Route path="/pendientes" element={<PendientesPage />} />

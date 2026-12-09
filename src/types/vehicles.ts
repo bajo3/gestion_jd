@@ -35,6 +35,8 @@ export type VehicleFile = {
   category: VehicleFileCategory;
   notes?: string;
   size?: number;
+  /** Lo ve el cliente en la app Mi JD. */
+  visibleToClient?: boolean;
   createdAt: string;
 };
 

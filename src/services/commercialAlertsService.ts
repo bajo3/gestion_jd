@@ -20,6 +20,14 @@ const messageTemplates: Record<CommercialAlertType, string> = {
     "Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. Ya van seis meses con el auto y quería saber cómo anda. Es un buen momento para hacerle el service; si necesitás algo, estoy a disposición.",
   post_sale_12_months:
     "Hola {client_name}, ¿cómo estás? Soy Felipe de Gestión JD. Te escribo porque ya pasó un tiempo desde que compraste tu auto con nosotros. Si estás pensando en cambiarlo o querés saber cuánto podemos tomarlo hoy, te puedo ayudar con una tasación y opciones disponibles.",
+  renewal_18_months:
+    "Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. Ya pasó un año y medio desde que te llevaste el auto. Si estás pensando en renovarlo, tenemos opciones para tomarte el tuyo como parte de pago. Podés pedir la tasación desde la app Mi JD o respondiendo este mensaje.",
+  km_update:
+    "Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. ¿Cuántos km tiene el auto? Si lo cargás en la app Mi JD te avisamos a tiempo del próximo service.",
+  service_due:
+    "Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. Según la libreta del auto se acerca el próximo service. ¿Querés que te recomendemos dónde hacerlo o necesitás algo?",
+  price_drop:
+    "Hola {client_name}, ¿cómo estás? Te escribo de Jesús Díaz Automotores. Bajó de precio una unidad que guardaste en favoritos en Mi JD. ¿Querés que te pasemos los detalles?",
 };
 
 /** Dias de gracia para crear un contacto de la escalera cuya fecha ya paso. */
@@ -38,11 +46,12 @@ export function buildPostSaleSteps(saleDate: string, today = toDateOnly(new Date
     { alertType: "post_sale_30_days", alertDate: addDays(saleDate, 30) },
     { alertType: "post_sale_6_months", alertDate: addMonths(saleDate, 6) },
     { alertType: "post_sale_12_months", alertDate: addMonths(saleDate, 12) },
+    { alertType: "renewal_18_months", alertDate: addMonths(saleDate, 18) },
   ];
   const oldestAllowed = addDays(today, -POST_SALE_GRACE_DAYS);
 
   return steps.filter(
-    (step) => step.alertDate && (step.alertType === "post_sale_12_months" || step.alertDate >= oldestAllowed),
+    (step) => step.alertDate && (step.alertType === "post_sale_12_months" || step.alertType === "renewal_18_months" || step.alertDate >= oldestAllowed),
   );
 }
 

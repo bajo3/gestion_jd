@@ -4,6 +4,10 @@ export const COMMERCIAL_ALERT_TYPES = [
   "post_sale_30_days",
   "post_sale_6_months",
   "post_sale_12_months",
+  "renewal_18_months",
+  "km_update",
+  "service_due",
+  "price_drop",
 ] as const;
 
 export type CommercialAlertType = (typeof COMMERCIAL_ALERT_TYPES)[number];
@@ -14,6 +18,10 @@ export const COMMERCIAL_ALERT_TYPE_LABELS: Record<CommercialAlertType, string> =
   post_sale_30_days: "Postventa 30 días",
   post_sale_6_months: "Postventa 6 meses",
   post_sale_12_months: "Postventa 12 meses",
+  renewal_18_months: "Renovación 18 meses",
+  km_update: "Pedir km (Mi JD)",
+  service_due: "Service próximo",
+  price_drop: "Bajó de precio un favorito",
 };
 
 export function commercialAlertTypeLabel(type: string) {
