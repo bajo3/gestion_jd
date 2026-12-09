@@ -6,12 +6,24 @@ const VEHICLE_FIELDS = [
   "has_credit", "credit_start_date", "credit_total_installments", "credit_due_day", "credit_installments_text",
 ].join(",");
 
+const REQUEST_FIELDS = "id,tipo,estado,mensaje,kilometros,respuesta,vehicle_id,price_list_id,created_at,updated_at";
+
+/** Solicitudes del cliente. Si la base todavia no tiene la columna datos (consignacion), van sin ella. */
+async function clientRequests(clientId) {
+  const path = (fields) => `gestion_jd_client_requests?client_id=eq.${enc(clientId)}&select=${fields}&order=created_at.desc&limit=50`;
+  try {
+    return await db(path(`${REQUEST_FIELDS},datos`));
+  } catch {
+    return db(path(REQUEST_FIELDS));
+  }
+}
+
 export default handler(["GET"], async (request) => {
   const { clientId } = await requireClient(request);
   const [clients, vehicleIds, requests, favorites] = await Promise.all([
     db(`gestion_jd_clients?id=eq.${enc(clientId)}&select=id,nombre,dni,email,celular,telefono,fecha_nacimiento`),
     clientVehicleIds(clientId),
-    db(`gestion_jd_client_requests?client_id=eq.${enc(clientId)}&select=id,tipo,estado,mensaje,kilometros,respuesta,vehicle_id,price_list_id,created_at,updated_at&order=created_at.desc&limit=50`),
+    clientRequests(clientId),
     db(`gestion_jd_favorites?client_id=eq.${enc(clientId)}&select=price_list_id,precio_al_guardar,created_at`),
   ]);
 

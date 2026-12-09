@@ -1,7 +1,7 @@
 // node --test test/  (Node 22.18+ corre TypeScript sin compilar)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentKm, nextService, remindersFor } from "../src/lib/reminders.ts";
+import { currentKm, nextService, remindersFor, serviceStatus } from "../src/lib/reminders.ts";
 import type { ServiceRecord, Vehicle } from "../src/lib/types.ts";
 
 function iso(daysAgo: number) {
@@ -51,4 +51,32 @@ test("VTV vencida y pedido de km a los 90 dias", () => {
 test("sin pedido de km si se cargaron hace poco", () => {
   const v = vehicle([{ tipo: "km", kilometros: 31000, fecha: iso(10) }], { delivered_at: iso(200) });
   assert.ok(!remindersFor(v).some((x) => x.id === "v1-km"));
+});
+
+test("barra de service: toma lo que este mas cerca (km o tiempo)", () => {
+  // Service hace 30 dias a los 30.000 km, hoy tiene 38.000: el km manda (80%).
+  const s = serviceStatus(
+    vehicle([
+      { tipo: "km", kilometros: 38000, fecha: iso(1) },
+      { tipo: "service", kilometros: 30000, fecha: iso(30) },
+    ]),
+  )!;
+  assert.equal(s.level, "ok");
+  assert.ok(s.progress > 0.79 && s.progress < 0.81);
+  assert.match(s.detail, /Faltan 2\.000 km/);
+  assert.equal(s.title, "Próximo service");
+  // Sin libreta: primer service, cuenta desde la entrega.
+  assert.equal(serviceStatus(vehicle())!.title, "Primer service");
+});
+
+test("barra de service vencida por km avisa cuanto se paso", () => {
+  const s = serviceStatus(
+    vehicle([
+      { tipo: "km", kilometros: 41500, fecha: iso(1) },
+      { tipo: "service", kilometros: 30000, fecha: iso(100) },
+    ]),
+  )!;
+  assert.equal(s.level, "vencido");
+  assert.equal(s.progress, 1);
+  assert.match(s.detail, /1\.500 km/);
 });

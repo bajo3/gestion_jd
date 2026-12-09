@@ -1,7 +1,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 
-const MAX_SIDE = 1600;
+// 6 fotos tienen que entrar en un pedido (limite de Vercel: 4,5 MB).
+const MAX_SIDE = 1400;
 
 /** Saca o elige una foto y la devuelve achicada como data URL JPEG (lista para mandar al servidor). */
 export async function pickPhoto(source: "camera" | "library"): Promise<string | null> {
@@ -16,6 +17,6 @@ export async function pickPhoto(source: "camera" | "library"): Promise<string | 
   const asset = result.assets[0];
   const resize = asset.width >= asset.height ? { width: Math.min(asset.width, MAX_SIDE) } : { height: Math.min(asset.height, MAX_SIDE) };
   const image = await ImageManipulator.manipulate(asset.uri).resize(resize).renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.7, base64: true });
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.65, base64: true });
   return saved.base64 ? `data:image/jpeg;base64,${saved.base64}` : null;
 }

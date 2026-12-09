@@ -7,11 +7,11 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#000000",
+    "backgroundColor": "#0C0C0E",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/logo-dark.png",
       "resizeMode": "contain",
-      "backgroundColor": "#000000"
+      "backgroundColor": "#0C0C0E"
     },
     "ios": {
       "supportsTablet": false,
@@ -24,7 +24,7 @@
     "android": {
       "package": "com.jesusdiazautomotores.mijd",
       "adaptiveIcon": {
-        "backgroundColor": "#000000",
+        "backgroundColor": "#0C0C0E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
@@ -44,9 +44,11 @@
       [
         "expo-notifications",
         {
-          "color": "#ffffff"
+          "color": "#F23D6D"
         }
-      ]
+      ],
+      "expo-image",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true
@@ -54,6 +56,11 @@
     "extra": {
       "apiUrl": "https://gestion-jd.vercel.app",
       "agenciaWhatsapp": ""
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
     }
   }
 }

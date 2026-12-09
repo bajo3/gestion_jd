@@ -8,10 +8,41 @@ export function km(value: number | null | undefined) {
   return value === null || value === undefined ? "" : `${value.toLocaleString("es-AR")} km`;
 }
 
+/** Km como vienen de la lista de precios: "70000" -> "70.000 km"; "0km salon" queda igual. */
+export function kmLabel(value: string | null | undefined) {
+  const v = String(value ?? "").trim();
+  if (/^\d+$|^\d{1,3}(\.\d{3})+$/.test(v)) return km(Number(v.replace(/\./g, "")));
+  return v;
+}
+
+function parse(value: string) {
+  return new Date(value.length === 10 ? `${value}T12:00:00` : value);
+}
+
 export function date(value: string | null | undefined) {
   if (!value) return "";
-  const d = new Date(value.length === 10 ? `${value}T12:00:00` : value);
+  const d = parse(value);
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/** "12 mar 2026" */
+export function dateShort(value: string | null | undefined) {
+  if (!value) return "";
+  const d = parse(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const months = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** "hoy", "ayer", "hace 3 días", o la fecha corta. */
+export function relative(value: string | null | undefined) {
+  if (!value) return "";
+  const d = parse(value);
+  const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+  if (days <= 0) return "hoy";
+  if (days === 1) return "ayer";
+  if (days < 30) return `hace ${days} días`;
+  return dateShort(value);
 }
 
 export function today() {
@@ -23,8 +54,12 @@ export function vehicleName(v: { brand: string | null; model: string | null; yea
   return [v.brand, v.model, v.year].filter(Boolean).join(" ") || "Mi auto";
 }
 
-export function whatsappUrl(phone: string, message: string) {
-  return `https://wa.me/${phone.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;
+export function greeting() {
+  const h = new Date().getHours();
+  if (h < 6) return "Buenas noches";
+  if (h < 13) return "Buen día";
+  if (h < 20) return "Buenas tardes";
+  return "Buenas noches";
 }
 
 export const RECORD_LABELS: Record<string, string> = {
@@ -37,11 +72,22 @@ export const RECORD_LABELS: Record<string, string> = {
   otro: "Otro",
 };
 
+export const RECORD_ICONS: Record<string, "construct" | "build" | "disc" | "battery-charging" | "shield-checkmark" | "speedometer" | "document-text"> = {
+  service: "construct",
+  reparacion: "build",
+  cubiertas: "disc",
+  bateria: "battery-charging",
+  vtv: "shield-checkmark",
+  km: "speedometer",
+  otro: "document-text",
+};
+
 export const REQUEST_LABELS: Record<string, string> = {
-  postventa: "Consulta postventa",
+  postventa: "Consulta",
   reclamo: "Reclamo",
   tasacion: "Tasación",
-  consulta_unidad: "Consulta por unidad",
+  consulta_unidad: "Interés en una unidad",
+  consignacion: "Consignación",
 };
 
 export const STATE_LABELS: Record<string, string> = {

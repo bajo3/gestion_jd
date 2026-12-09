@@ -1,0 +1,21 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { kmLabel, money } from "../src/lib/format.ts";
+
+test("kmLabel formatea los km que vienen como numero pelado", () => {
+  assert.equal(kmLabel("70000"), "70.000 km");
+  assert.equal(kmLabel("70.000"), "70.000 km");
+  assert.equal(kmLabel("0"), "0 km");
+});
+
+test("kmLabel deja igual lo que ya trae texto", () => {
+  assert.equal(kmLabel("0km salon"), "0km salon");
+  assert.equal(kmLabel("45.000 km"), "45.000 km");
+  assert.equal(kmLabel(""), "");
+  assert.equal(kmLabel(null), "");
+});
+
+test("money usa el prefijo de la moneda", () => {
+  assert.equal(money(18500, "USD"), "US$ 18.500");
+  assert.equal(money(25000000, "ARS"), "$ 25.000.000");
+});
