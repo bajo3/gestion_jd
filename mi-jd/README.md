@@ -34,9 +34,18 @@ Al terminar da un link para descargar el `.apk`. Ese link se puede poner en `AND
 
 ## Requisitos del lado del CRM
 
-1. Aplicar `supabase/migrations/20261209_mi_jd.sql`.
+1. Aplicar `supabase/migrations/20261209_mi_jd.sql` y `20261209b_mi_jd_fotos.sql` (varias fotos por unidad).
 2. En Vercel (proyecto del CRM): `SUPABASE_SERVICE_ROLE_KEY` y `MI_JD_SESSION_SECRET`
    (ver `.env.example` en la raíz).
+
+Las fotos del catálogo se cargan en el CRM, en la lista de precios: cada unidad tiene "Fotos para Mi JD"
+(subir varias, ordenar y elegir la portada). La primera es la que se ve en el listado.
+
+## Diseño
+
+- Colores, tipografía (Barlow) y escalas en `src/theme/index.ts`. Componentes base en `src/components/ui.tsx`.
+- Un solo acento: el rojo de la marca, para favoritos, avisos y novedades. Todo lo demás en neutros.
+- Para revisar pantallas en la compu: `npx expo start --web` (en la web la sesión se guarda en el navegador y no hay notificaciones).
 
 ## Pendiente de la agencia
 

@@ -1,24 +1,43 @@
-import { Linking } from "react-native";
+import { Linking, View } from "react-native";
 import { SUCURSALES } from "@/lib/config";
-import { Button, Card, Empty, H2, P, Screen } from "@/components/ui";
+import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { Button, Divider, EmptyState, Row, Screen, Surface, T } from "@/components/ui";
+import { space } from "@/theme";
 
 export default function Sucursales() {
   return (
     <Screen edges={[]}>
       {SUCURSALES.length ? (
         SUCURSALES.map((s) => (
-          <Card key={s.nombre}>
-            <H2>{s.nombre}</H2>
-            <P>{s.direccion}</P>
-            {s.horarios.map((h) => <P key={h} muted>{h}</P>)}
-            {s.telefonos.map((t) => (
-              <Button key={t} variant="secondary" title={`Llamar ${t}`} onPress={() => void Linking.openURL(`tel:${t.replace(/[^\d+]/g, "")}`)} />
-            ))}
-            {s.mapa ? <Button variant="secondary" title="Cómo llegar" onPress={() => void Linking.openURL(s.mapa!)} /> : null}
-          </Card>
+          <Surface key={s.nombre} style={{ gap: space.md, padding: space.xl }}>
+            <View style={{ gap: 2 }}>
+              <T variant="headline">{s.nombre}</T>
+              <T tone="muted">{s.direccion}</T>
+            </View>
+            {s.horarios.length ? (
+              <>
+                <Divider />
+                <View style={{ gap: 4 }}>
+                  {s.horarios.map((h) => <T key={h} variant="label">{h}</T>)}
+                </View>
+              </>
+            ) : null}
+            <Row gap={space.md}>
+              {s.mapa ? <Button size="md" icon="navigate-outline" title="Cómo llegar" style={{ flex: 1 }} onPress={() => void Linking.openURL(s.mapa!)} /> : null}
+              {s.telefonos[0] ? (
+                <Button size="md" variant="secondary" icon="call-outline" title="Llamar" style={{ flex: 1 }} onPress={() => void Linking.openURL(`tel:${s.telefonos[0].replace(/[^\d+]/g, "")}`)} />
+              ) : null}
+            </Row>
+          </Surface>
         ))
       ) : (
-        <Empty>Pronto vas a ver acá las direcciones y horarios de la agencia.</Empty>
+        <EmptyState
+          icon="location-outline"
+          title="Pronto vas a ver las sucursales acá"
+          text="Direcciones, horarios y cómo llegar."
+          action={canWhatsApp() ? "Preguntar por WhatsApp" : undefined}
+          onAction={canWhatsApp() ? () => void openWhatsApp("Hola, ¿me pasan la dirección y los horarios?") : undefined}
+        />
       )}
     </Screen>
   );

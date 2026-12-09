@@ -1,24 +1,44 @@
+import { View } from "react-native";
 import { router } from "expo-router";
-import { Text, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { color, radius, space } from "@/theme";
 import type { Reminder } from "@/lib/reminders";
-import { Button, Card, colors } from "./ui";
+import { Button, Surface, T, type IconName } from "./ui";
 
-const LEVEL_COLOR = { vencido: colors.danger, pronto: colors.warn, info: colors.info };
+const LEVEL = {
+  vencido: { fg: color.danger, bg: color.dangerSoft },
+  pronto: { fg: color.warning, bg: color.warningSoft },
+  info: { fg: color.textMuted, bg: color.elevated },
+};
+
+function iconFor(r: Reminder): IconName {
+  if (r.action === "km") return "speedometer-outline";
+  if (r.id.endsWith("-vtv")) return "shield-checkmark-outline";
+  if (r.id.endsWith("-cuota")) return "card-outline";
+  return "construct-outline";
+}
 
 export function ReminderCard({ reminder }: { reminder: Reminder }) {
+  const level = LEVEL[reminder.level];
+  const action = reminder.action;
   return (
-    <Card style={{ borderLeftWidth: 4, borderLeftColor: LEVEL_COLOR[reminder.level] }}>
-      <Text style={{ color: colors.text, fontWeight: "700", fontSize: 16 }}>{reminder.title}</Text>
-      <Text style={{ color: colors.muted }}>{reminder.detail}</Text>
-      {reminder.action ? (
-        <View style={{ marginTop: 4 }}>
+    <Surface style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
+      <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: level.bg, alignItems: "center", justifyContent: "center" }}>
+        <Ionicons name={iconFor(reminder)} size={20} color={level.fg} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="bodyStrong">{reminder.title}</T>
+        <T variant="caption" tone="muted" style={{ fontSize: 14, lineHeight: 20 }}>{reminder.detail}</T>
+        {action ? (
           <Button
+            size="md"
             variant="secondary"
-            title={reminder.action === "km" ? "Cargar kilómetros" : "Ya lo hice: cargar service"}
-            onPress={() => router.push({ pathname: "/registro", params: { vehicleId: reminder.vehicleId, tipo: reminder.action === "km" ? "km" : "service" } })}
+            title={action === "km" ? "Actualizar km" : "Cargar service hecho"}
+            style={{ alignSelf: "flex-start", marginTop: space.sm, paddingHorizontal: space.lg }}
+            onPress={() => router.push({ pathname: "/registro", params: { vehicleId: reminder.vehicleId, tipo: action } })}
           />
-        </View>
-      ) : null}
-    </Card>
+        ) : null}
+      </View>
+    </Surface>
   );
 }

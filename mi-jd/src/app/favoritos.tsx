@@ -1,31 +1,49 @@
-import { useCatalog, referencePrice } from "@/lib/catalog";
+import { FlatList, RefreshControl, View } from "react-native";
+import { router } from "expo-router";
+import { useCatalog } from "@/lib/catalog";
+import { useFavorites } from "@/lib/favorites";
 import { useSession } from "@/lib/session";
-import { money } from "@/lib/format";
 import { CatalogCard } from "@/components/CatalogCard";
-import { Empty, Screen } from "@/components/ui";
+import { EmptyState, Notice, Skeleton, T } from "@/components/ui";
+import { color, radius, space } from "@/theme";
 
 export default function Favoritos() {
-  const { me, refresh } = useSession();
+  const { refresh, loading: meLoading } = useSession();
+  const { favorites } = useFavorites();
   const { items, loading, reload } = useCatalog();
-  const favorites = me?.favorites ?? [];
-  const list = favorites
-    .map((f) => ({ fav: f, item: items.find((i) => i.id === f.price_list_id) }))
-    .filter((x) => x.item);
+  const list = favorites.map((f) => items.find((i) => i.id === f.price_list_id)).filter((i) => i !== undefined);
+  const gone = favorites.length - list.length;
 
   return (
-    <Screen edges={[]} refreshing={loading} onRefresh={() => void Promise.all([refresh(), reload()])}>
-      {list.map(({ fav, item }) => {
-        const now = referencePrice(item!);
-        const dropped = fav.precio_al_guardar && now && now < fav.precio_al_guardar;
-        return (
-          <CatalogCard
-            key={item!.id}
-            item={item!}
-            note={dropped ? `Bajó: antes ${money(fav.precio_al_guardar, item!.currency)}` : undefined}
+    <FlatList
+      style={{ backgroundColor: color.bg }}
+      data={list}
+      keyExtractor={(i) => i.id}
+      renderItem={({ item }) => <CatalogCard item={item} />}
+      ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
+      contentContainerStyle={{ padding: space.xl, paddingBottom: space.huge }}
+      ListHeaderComponent={
+        list.length ? (
+          <View style={{ gap: space.md, marginBottom: space.xl }}>
+            <T tone="muted">Si alguna baja de precio te avisamos con una notificación.</T>
+            {!loading && gone > 0 ? <Notice tone="info">{gone === 1 ? "Una unidad que guardaste ya no está publicada." : `${gone} unidades que guardaste ya no están publicadas.`}</Notice> : null}
+          </View>
+        ) : undefined
+      }
+      ListEmptyComponent={
+        loading ? (
+          <Skeleton style={{ aspectRatio: 16 / 10, borderRadius: radius.lg }} />
+        ) : (
+          <EmptyState
+            icon="heart-outline"
+            title="Todavía no guardaste unidades"
+            text="Tocá el corazón en las que te gusten. Si bajan de precio, te avisamos."
+            action="Ver catálogo"
+            onAction={() => router.navigate("/(tabs)/catalogo")}
           />
-        );
-      })}
-      {!loading && !list.length ? <Empty>Todavía no guardaste unidades. Tocá “Guardar en favoritos” en el catálogo.</Empty> : null}
-    </Screen>
+        )
+      }
+      refreshControl={<RefreshControl tintColor={color.textMuted} refreshing={meLoading} onRefresh={() => void Promise.all([refresh(), reload()])} />}
+    />
   );
 }

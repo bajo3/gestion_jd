@@ -19,7 +19,7 @@ function addMonths(iso: string, months: number) {
   return d.toISOString().slice(0, 10);
 }
 
-function daysUntil(iso: string) {
+export function daysUntil(iso: string) {
   return Math.round((new Date(`${iso.slice(0, 10)}T12:00:00`).getTime() - Date.now()) / DAY);
 }
 
@@ -108,4 +108,52 @@ export function remindersFor(vehicle: Vehicle): Reminder[] {
 
   const order = { vencido: 0, pronto: 1, info: 2 };
   return out.sort((a, b) => order[a.level] - order[b.level]);
+}
+
+export type ServiceStatus = {
+  /** 0 a 1: cuanto del intervalo ya se uso (por tiempo o por km, lo que este mas cerca). */
+  progress: number;
+  level: "ok" | "pronto" | "vencido";
+  title: string;
+  detail: string;
+  dueDate: string;
+  dueKm: number | null;
+};
+
+function plural(n: number, one: string, many: string) {
+  return `${n.toLocaleString("es-AR")} ${n === 1 ? one : many}`;
+}
+
+/** Estado del proximo service para la barra de progreso. */
+export function serviceStatus(vehicle: Vehicle): ServiceStatus | null {
+  const next = nextService(vehicle);
+  if (!next) return null;
+  const kmNow = currentKm(vehicle);
+  const days = daysUntil(next.dueDate);
+  const kmLeft = next.dueKm !== null && kmNow !== null ? next.dueKm - kmNow : null;
+  const totalDays = SERVICE_RULE.months * 30.44;
+  const byTime = 1 - days / totalDays;
+  const byKm = kmLeft !== null ? 1 - kmLeft / SERVICE_RULE.km : 0;
+  const progress = Math.max(0, Math.min(1, Math.max(byTime, byKm)));
+
+  const overdue = days < 0 || (kmLeft !== null && kmLeft <= 0);
+  const soon = days <= REMINDER_WINDOW.days || (kmLeft !== null && kmLeft <= REMINDER_WINDOW.km);
+  const dateText = next.dueDate.split("-").reverse().join("/");
+
+  let detail: string;
+  if (overdue) {
+    detail = kmLeft !== null && kmLeft <= 0 ? `Te pasaste por ${plural(-kmLeft, "km", "km")}. Pedí turno cuando puedas.` : `Venció el ${dateText}. Pedí turno cuando puedas.`;
+  } else {
+    const time = days > 60 ? plural(Math.round(days / 30.44), "mes", "meses") : plural(days, "día", "días");
+    detail = kmLeft !== null ? `Faltan ${plural(kmLeft, "km", "km")} o ${time}, lo que llegue primero.` : `Faltan ${time}.`;
+  }
+
+  return {
+    progress,
+    level: overdue ? "vencido" : soon ? "pronto" : "ok",
+    title: overdue ? "Service vencido" : next.fromLastService ? "Próximo service" : "Primer service",
+    detail,
+    dueDate: next.dueDate,
+    dueKm: next.dueKm,
+  };
 }

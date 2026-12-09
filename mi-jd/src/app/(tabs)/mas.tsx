@@ -1,34 +1,66 @@
+import { Platform, View } from "react-native";
 import { router } from "expo-router";
+import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
-import { unregisterPush } from "@/lib/push";
 import { AGENCIA } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
-import { Button, Card, P, Screen, Title } from "@/components/ui";
+import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
+import { space } from "@/theme";
 
-export default function Mas() {
-  const { me, signOut } = useSession();
+async function logout(signOut: () => Promise<void>) {
+  if (Platform.OS !== "web") {
+    const { unregisterPush } = await import("@/lib/push");
+    await unregisterPush().catch(() => undefined);
+  }
+  await signOut();
+}
+
+export default function Cuenta() {
+  const { me, signOut, unread } = useSession();
+  const client = me?.client;
+  const favorites = me?.favorites.length ?? 0;
+  const contact = [client?.celular || client?.telefono, client?.email].filter(Boolean).join(" · ");
+
   return (
     <Screen>
-      <Title>Más</Title>
-      {me?.client ? (
-        <Card>
-          <P>{me.client.nombre}</P>
-          <P muted>DNI {me.client.dni}</P>
-        </Card>
-      ) : null}
-      <Button variant="secondary" title="Recordatorios" onPress={() => router.push("/recordatorios")} />
-      <Button variant="secondary" title="Favoritos" onPress={() => router.push("/favoritos")} />
-      <Button variant="secondary" title="Sucursales y horarios" onPress={() => router.push("/sucursales")} />
-      {canWhatsApp() ? <Button variant="secondary" title="WhatsApp de la agencia" onPress={() => void openWhatsApp("Hola, les escribo desde Mi JD.")} /> : null}
-      <Button variant="secondary" title="Cambiar contraseña" onPress={() => router.push("/password")} />
-      <Button
-        variant="ghost"
-        title="Cerrar sesión"
-        onPress={() => {
-          void unregisterPush().finally(() => signOut());
-        }}
-      />
-      <P muted style={{ textAlign: "center", fontSize: 12 }}>{AGENCIA.nombre}</P>
+      <Row gap={space.lg} style={{ paddingTop: space.sm }}>
+        <Avatar name={client?.nombre ?? ""} size={64} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="headline" numberOfLines={2}>{client?.nombre ?? "Mi cuenta"}</T>
+          {client?.dni ? <T variant="caption" tone="muted">DNI {client.dni}</T> : null}
+          {contact ? <T variant="caption" tone="faint" numberOfLines={1}>{contact}</T> : null}
+        </View>
+      </Row>
+
+      <Section title="Lo tuyo">
+        <ListGroup>
+          <ListRow icon="notifications-outline" title="Recordatorios" subtitle="Service, VTV, cuotas" onPress={() => router.push("/recordatorios")} />
+          <ListRow icon="heart-outline" title="Favoritos" value={favorites ? String(favorites) : undefined} onPress={() => router.push("/favoritos")} />
+          <ListRow icon="chatbubbles-outline" title="Mis consultas" value={unread.length ? `${unread.length} ${unread.length === 1 ? "nueva" : "nuevas"}` : undefined} onPress={() => router.navigate("/(tabs)/consultas")} />
+        </ListGroup>
+      </Section>
+
+      <Section title="La agencia">
+        <ListGroup>
+          <ListRow icon="location-outline" title="Sucursales y horarios" onPress={() => router.push("/sucursales")} />
+          {canWhatsApp() ? (
+            <ListRow icon="logo-whatsapp" iconTone="success" title="Escribinos por WhatsApp" onPress={() => void openWhatsApp("Hola, les escribo desde Mi JD.")} />
+          ) : null}
+          <ListRow icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
+        </ListGroup>
+      </Section>
+
+      <Section title="Seguridad">
+        <ListGroup>
+          <ListRow icon="key-outline" title="Cambiar contraseña" onPress={() => router.push("/password")} />
+          <ListRow icon="log-out-outline" iconTone="danger" title="Cerrar sesión" chevron={false} onPress={() => void logout(signOut)} />
+        </ListGroup>
+      </Section>
+
+      <View style={{ alignItems: "center", gap: 2 }}>
+        <T variant="caption" tone="faint">{AGENCIA.nombre}</T>
+        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""}</T>
+      </View>
     </Screen>
   );
 }

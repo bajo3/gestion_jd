@@ -84,4 +84,9 @@ export type CatalogItem = {
   currency: string;
   photo_url: string | null;
   sort_order: number;
+  /** Fotos en orden (la primera es la portada). Puede faltar si la base no tiene la migracion de fotos. */
+  photos?: string[] | null;
+  traction?: string | null;
+  displacement?: string | null;
+  created_at?: string | null;
 };

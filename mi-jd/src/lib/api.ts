@@ -1,5 +1,5 @@
-import * as SecureStore from "expo-secure-store";
 import { API_URL } from "./config";
+import { storage } from "./storage";
 import type { CatalogItem, Me } from "./types";
 
 const TOKEN_KEY = "mi-jd-token";
@@ -7,7 +7,7 @@ let token: string | null = null;
 const listeners = new Set<(token: string | null) => void>();
 
 export async function loadToken() {
-  token = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+  token = await storage.get(TOKEN_KEY);
   return token;
 }
 
@@ -17,8 +17,8 @@ export function getToken() {
 
 export async function setToken(next: string | null) {
   token = next;
-  if (next) await SecureStore.setItemAsync(TOKEN_KEY, next);
-  else await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => undefined);
+  if (next) await storage.set(TOKEN_KEY, next);
+  else await storage.remove(TOKEN_KEY);
   listeners.forEach((fn) => fn(next));
 }
 
