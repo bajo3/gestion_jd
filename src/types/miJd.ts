@@ -71,3 +71,36 @@ export type ClientRequest = {
   vehicle?: { id: string; brand: string | null; model: string | null; license_plate: string | null; year: number | null } | null;
   unit?: { id: string; brand: string; unit: string; year_label: string | null; cash_price: number | null; list_price: number | null; currency: string } | null;
 };
+
+// Configuracion de la app (Mi JD > Configuración) -----------------------------------------------
+
+export type MiJdSucursal = {
+  nombre: string;
+  direccion: string;
+  /** Link de Google Maps para "Cómo llegar". */
+  mapa: string;
+  horarios: string[];
+  telefonos: string[];
+};
+
+export type MiJdCatalogPrice = "contado" | "lista" | "ambos";
+
+/** Lo que edita la agencia. Va en gestion_jd_mi_config.data y la app lo recibe en /api/mi/me. */
+export type MiJdConfig = {
+  /** Con código de país, sin + ni espacios: 5492494XXXXXX. */
+  whatsapp: string;
+  sucursales: MiJdSucursal[];
+  /** Service cada tantos km o tantos meses, lo que llegue primero. */
+  service_km: number;
+  service_meses: number;
+  precio_catalogo: MiJdCatalogPrice;
+};
+
+/** Mismos valores por defecto que api/_mi/lib.js (DEFAULT_CONFIG). */
+export const DEFAULT_MI_JD_CONFIG: MiJdConfig = {
+  whatsapp: "",
+  sucursales: [],
+  service_km: 10000,
+  service_meses: 12,
+  precio_catalogo: "ambos",
+};

@@ -220,6 +220,60 @@ export async function soldUnitIds() {
   return new Set((rows || []).map((row) => row.id));
 }
 
+// Configuracion de la agencia (CRM > MI-JD > Configuración) ----------------------------------
+
+/** Mismos valores por defecto que el CRM (src/types/miJd.ts) y la app (mi-jd/src/lib/rules.ts). */
+export const DEFAULT_CONFIG = Object.freeze({
+  whatsapp: "",
+  sucursales: [],
+  service_km: 10000,
+  service_meses: 12,
+  precio_catalogo: "ambos",
+});
+
+const PRICE_MODES = ["contado", "lista", "ambos"];
+
+function textLines(value) {
+  return Array.isArray(value) ? value.map((v) => String(v ?? "").trim()).filter(Boolean).slice(0, 20) : [];
+}
+
+/** Completa con los valores por defecto lo que falte o venga mal. */
+export function normalizeConfig(raw) {
+  const data = raw && typeof raw === "object" ? raw : {};
+  const positive = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+  };
+  const sucursales = (Array.isArray(data.sucursales) ? data.sucursales : [])
+    .map((s) => (s && typeof s === "object" ? s : {}))
+    .map((s) => ({
+      nombre: String(s.nombre ?? "").trim(),
+      direccion: String(s.direccion ?? "").trim(),
+      mapa: /^https:\/\//i.test(String(s.mapa ?? "").trim()) ? String(s.mapa).trim() : "",
+      horarios: textLines(s.horarios),
+      telefonos: textLines(s.telefonos),
+    }))
+    .filter((s) => s.nombre || s.direccion)
+    .slice(0, 20);
+  return {
+    whatsapp: String(data.whatsapp ?? "").replace(/\D/g, ""),
+    sucursales,
+    service_km: positive(data.service_km, DEFAULT_CONFIG.service_km),
+    service_meses: positive(data.service_meses, DEFAULT_CONFIG.service_meses),
+    precio_catalogo: PRICE_MODES.includes(data.precio_catalogo) ? data.precio_catalogo : DEFAULT_CONFIG.precio_catalogo,
+  };
+}
+
+/** La configuracion guardada; si todavia no esta la tabla (migracion 20261209d), los valores por defecto. */
+export async function agencyConfig() {
+  try {
+    const rows = await db("gestion_jd_mi_config?id=eq.mi_jd&select=data");
+    return normalizeConfig(rows?.[0]?.data);
+  } catch {
+    return normalizeConfig({});
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Autos del cliente y archivos
 

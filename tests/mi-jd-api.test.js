@@ -209,6 +209,32 @@ test("consignacion guarda los datos del auto y pide fotos", async () => {
   assert.equal(row.fotos.length, 3);
 });
 
+test("me trae la configuracion de la agencia (o la de siempre si no hay)", async () => {
+  await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  let me = await call("me", { method: "GET", token });
+  assert.deepEqual(me.config, { whatsapp: "", sucursales: [], service_km: 10000, service_meses: 12, precio_catalogo: "ambos" });
+
+  tables.gestion_jd_mi_config = [{
+    id: "mi_jd",
+    data: {
+      whatsapp: "+54 9 2494 123456",
+      service_km: "15000",
+      precio_catalogo: "otro",
+      sucursales: [
+        { nombre: "Central", direccion: "Av. 1", mapa: "javascript:alert(1)", horarios: ["L a V 9-18", ""], telefonos: "x" },
+        { nombre: "" },
+      ],
+    },
+  }];
+  me = await call("me", { method: "GET", token });
+  assert.equal(me.config.whatsapp, "5492494123456");
+  assert.equal(me.config.service_km, 15000);
+  assert.equal(me.config.service_meses, 12);
+  assert.equal(me.config.precio_catalogo, "ambos");
+  assert.deepEqual(me.config.sucursales, [{ nombre: "Central", direccion: "Av. 1", mapa: "", horarios: ["L a V 9-18"], telefonos: [] }]);
+});
+
 test("accion inexistente da 404", async () => {
   const r = await call("nada");
   assert.equal(r.status, 404);

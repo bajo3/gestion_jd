@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Loader2, MessageCircle, RefreshCw, Store } from "lucide-react";
-import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -104,7 +103,7 @@ function ConsignmentPanel({ request, onSaved }: { request: ClientRequest; onSave
       {request.price_list_id ? (
         <p className="flex items-center gap-2 text-sm font-semibold text-emerald-700">
           <CheckCircle2 className="h-4 w-4" />Publicada en el catálogo.
-          <Link className="font-normal underline" to="/lista-precios">Ver en la lista de precios</Link>
+          <Link className="font-normal underline" to={`/lista-precios?unidad=${request.price_list_id}`}>Ver en la lista de precios</Link>
         </p>
       ) : (
         <details className="group">
@@ -202,7 +201,7 @@ function RequestCard({ request, onSaved }: { request: ClientRequest; onSaved: ()
 
         {request.tipo === "consignacion" ? <ConsignmentPanel request={request} onSaved={onSaved} /> : null}
         {request.mensaje ? <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-800">{request.mensaje}</p> : null}
-        {request.kilometros !== null ? <p className="text-sm text-slate-600">Kilómetros: {request.kilometros.toLocaleString("es-AR")}</p> : null}
+        {request.kilometros != null ? <p className="text-sm text-slate-600">Kilómetros: {request.kilometros.toLocaleString("es-AR")}</p> : null}
         {request.fotos?.length ? (
           <div className="flex flex-wrap gap-2">
             {request.fotos.map((path) => (
@@ -244,7 +243,8 @@ function RequestCard({ request, onSaved }: { request: ClientRequest; onSaved: ()
   );
 }
 
-export function SolicitudesPage() {
+/** Mi JD > Solicitudes: lo que mandan los clientes desde la app. La respuesta le llega al cliente. */
+export function SolicitudesTab({ onChange }: { onChange?: () => void }) {
   const [requests, setRequests] = useState<ClientRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -265,8 +265,9 @@ export function SolicitudesPage() {
 
   const load = useCallback(() => {
     setLoading(true);
+    onChange?.();
     return fetchRequests();
-  }, [fetchRequests]);
+  }, [fetchRequests, onChange]);
 
   useEffect(() => {
     void fetchRequests();
@@ -284,13 +285,10 @@ export function SolicitudesPage() {
   const nuevas = requests.filter((r) => r.estado === "nueva").length;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Mi JD"
-        title="Solicitudes"
-        description="Consultas, reclamos, tasaciones, autos en consignación e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD."
-        actions={<Button variant="outline" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button>}
-      />
+    <div className="space-y-4">
+      <p className="text-sm text-slate-600">
+        Consultas, reclamos, tasaciones, autos en consignación e interés por unidades que mandan los clientes desde la app. La respuesta le llega al cliente en Mi JD.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
         <Select className="w-auto" value={estado} onChange={(e) => setEstado(e.target.value as typeof estado)}>
           <option value="abiertas">Abiertas</option>
@@ -302,6 +300,7 @@ export function SolicitudesPage() {
           {Object.entries(CLIENT_REQUEST_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </Select>
         {nuevas ? <Badge className={STATE_STYLES.nueva}>{nuevas} nueva{nuevas === 1 ? "" : "s"}</Badge> : null}
+        <Button variant="outline" className="ml-auto" onClick={() => void load()}><RefreshCw className="mr-2 h-4 w-4" />Actualizar</Button>
       </div>
       {error ? <p className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p> : null}
       {loading ? (

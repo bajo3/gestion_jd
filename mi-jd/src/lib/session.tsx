@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, loadToken, onTokenChange, setToken } from "./api";
+import { applyAgencyConfig } from "./config";
 import { storage } from "./storage";
 import type { ClientRequest, Me, Vehicle } from "./types";
 
@@ -50,7 +51,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      setMe(await api.me());
+      const data = await api.me();
+      // Antes de setMe: asi el render que dispara ya usa el WhatsApp, sucursales y reglas nuevas.
+      applyAgencyConfig(data.config);
+      setMe(data);
       setError("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "No pudimos cargar tus datos.");

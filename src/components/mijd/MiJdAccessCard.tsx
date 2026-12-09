@@ -16,9 +16,11 @@ type Props = {
   phone: string;
   /** En Operacion finalizada: texto del paso de entrega. */
   variant?: "entrega" | "ficha";
+  /** Se llama despues de generar un codigo (p. ej. para refrescar una lista). */
+  onIssued?: () => void;
 };
 
-export function MiJdAccessCard({ clientId, clientName, dni, phone, variant = "ficha" }: Props) {
+export function MiJdAccessCard({ clientId, clientName, dni, phone, variant = "ficha", onIssued }: Props) {
   const [status, setStatus] = useState<MiJdAccountStatus | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [issued, setIssued] = useState<{ code: string; expiresAt: string; qr: string } | null>(null);
@@ -52,6 +54,7 @@ export function MiJdAccessCard({ clientId, clientName, dni, phone, variant = "fi
         activationExpiresAt: result.expiresAt,
         codePending: true,
       }));
+      onIssued?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo generar el código.");
     } finally {

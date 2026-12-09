@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { currentKm, nextService, remindersFor, serviceStatus } from "../src/lib/reminders.ts";
+import { SERVICE_RULE, setServiceRule } from "../src/lib/rules.ts";
 import type { ServiceRecord, Vehicle } from "../src/lib/types.ts";
 
 function iso(daysAgo: number) {
@@ -79,4 +80,18 @@ test("barra de service vencida por km avisa cuanto se paso", () => {
   assert.equal(s.level, "vencido");
   assert.equal(s.progress, 1);
   assert.match(s.detail, /1\.500 km/);
+});
+
+test("la regla de service que configura la agencia cambia el proximo service", () => {
+  const before = { ...SERVICE_RULE };
+  try {
+    setServiceRule({ km: 5000, months: 6 });
+    const s = nextService(vehicle([{ tipo: "service", fecha: "2026-01-15", kilometros: 20000 }]))!;
+    assert.equal(s.dueDate, "2026-07-15");
+    assert.equal(s.dueKm, 25000);
+    setServiceRule({ km: 0, months: -1 }); // valores invalidos no cambian nada
+    assert.deepEqual({ ...SERVICE_RULE }, { km: 5000, months: 6 });
+  } finally {
+    setServiceRule(before);
+  }
 });

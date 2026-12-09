@@ -42,6 +42,12 @@ test("service por fecha (12 meses) o por km (10.000)", () => {
   assert.ok(!keys(alertsToCreate([vehicle("v1", daysAgo(400))], done, TODAY, byDate)).includes("v1|service_due"));
 });
 
+test("la regla de service configurada en Mi JD adelanta el aviso", () => {
+  const recs = [{ vehicle_id: "v1", fecha: daysAgo(170), kilometros: 20000, tipo: "service" }];
+  assert.ok(!keys(alertsToCreate([vehicle("v1", daysAgo(400))], [], TODAY, recs)).includes("v1|service_due"));
+  assert.ok(keys(alertsToCreate([vehicle("v1", daysAgo(400))], [], TODAY, recs, { km: 10000, months: 6 })).includes("v1|service_due"));
+});
+
 test("el resumen incluye las solicitudes nuevas de Mi JD", async () => {
   globalThis.fetch = async (url) => {
     const table = new URL(url).pathname.replace("/rest/v1/", "");

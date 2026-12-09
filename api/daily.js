@@ -28,10 +28,11 @@ const ALERT_TYPE_LABELS = {
 };
 
 // Mi JD: mismas reglas que mi-jd/src/lib/reminders.ts (si cambia una, cambiar la otra).
+// La regla de service por defecto; la agencia la cambia en CRM > MI-JD > Configuración.
 const SERVICE_RULE = { km: 10000, months: 12 };
 const SERVICE_NOTICE_DAYS = 15;
 const KM_UPDATE_DAYS = 90;
-const REQUEST_TYPE_LABELS = { postventa: "postventa", reclamo: "reclamo", tasacion: "tasación", consulta_unidad: "consulta por unidad" };
+const REQUEST_TYPE_LABELS = { postventa: "postventa", reclamo: "reclamo", tasacion: "tasación", consulta_unidad: "consulta por unidad", consignacion: "consignación" };
 
 function getConfig() {
   return {
@@ -64,6 +65,22 @@ async function db(path, { method = "GET", body, prefer } = {}) {
 
   if (response.status === 204) return [];
   return response.json().catch(() => []);
+}
+
+/** Regla de service configurada en Mi JD. Sin la tabla (migracion 20261209d) o sin datos, la de siempre. */
+async function serviceRule() {
+  try {
+    const rows = await db("gestion_jd_mi_config?id=eq.mi_jd&select=data");
+    const data = rows?.[0]?.data || {};
+    const km = Number(data.service_km);
+    const months = Number(data.service_meses);
+    return {
+      km: Number.isFinite(km) && km > 0 ? Math.round(km) : SERVICE_RULE.km,
+      months: Number.isFinite(months) && months > 0 ? Math.round(months) : SERVICE_RULE.months,
+    };
+  } catch {
+    return SERVICE_RULE;
+  }
 }
 
 /** Una fuente que falla no tira abajo el resto del resumen. */
@@ -201,7 +218,7 @@ function postSaleSteps(saleDate, today) {
  * - km_update: hace KM_UPDATE_DAYS que no hay km cargados (ni desde la entrega), y el ultimo pedido fue hace mas de eso.
  * - service_due: con al menos un service en la libreta, el proximo vence por fecha o por km.
  */
-function libretaAlerts(vehicle, records, alerts, today, name, phone) {
+function libretaAlerts(vehicle, records, alerts, today, name, phone, rule = SERVICE_RULE) {
   const created = [];
   const own = alerts.filter((alert) => alert.vehicle_id === vehicle.id);
   const open = (type) => own.some((alert) => alert.alert_type === type && (alert.status === "pending" || alert.status === "postponed"));
@@ -218,9 +235,9 @@ function libretaAlerts(vehicle, records, alerts, today, name, phone) {
 
   const lastService = mine.find((record) => record.tipo === "service");
   if (lastService && !open("service_due")) {
-    const dueDate = addMonths(lastService.fecha, SERVICE_RULE.months);
+    const dueDate = addMonths(lastService.fecha, rule.months);
     const currentKm = Math.max(Number(vehicle.kilometers) || 0, ...mine.map((record) => Number(record.kilometros) || 0));
-    const kmDue = lastService.kilometros !== null && lastService.kilometros !== undefined && currentKm >= lastService.kilometros + SERVICE_RULE.km - 1000;
+    const kmDue = lastService.kilometros !== null && lastService.kilometros !== undefined && currentKm >= lastService.kilometros + rule.km - 1000;
     const notice = addDays(dueDate, -SERVICE_NOTICE_DAYS);
     const alreadyForThisService = lastOf("service_due") >= lastService.fecha;
     if (!alreadyForThisService && (kmDue || notice <= today)) {
@@ -230,7 +247,7 @@ function libretaAlerts(vehicle, records, alerts, today, name, phone) {
   return created;
 }
 
-export function alertsToCreate(vehicles, alerts, today, records = []) {
+export function alertsToCreate(vehicles, alerts, today, records = [], rule = SERVICE_RULE) {
   const existing = new Set(alerts.filter((alert) => alert.vehicle_id).map((alert) => `${alert.vehicle_id}|${alert.alert_type}`));
   const created = [];
 
@@ -251,7 +268,7 @@ export function alertsToCreate(vehicles, alerts, today, records = []) {
       if (date) created.push({ vehicle_id: vehicle.id, client_name: name, client_phone: phone, alert_type: "credit_installment_10", alert_date: date, status: "pending" });
     }
 
-    if (name && phone) created.push(...libretaAlerts(vehicle, records, alerts, today, name, phone));
+    if (name && phone) created.push(...libretaAlerts(vehicle, records, alerts, today, name, phone, rule));
   }
 
   return created;
@@ -346,7 +363,7 @@ export async function runDailyRoutine(options = {}) {
   const errors = [];
   const source = `app_source=eq.${APP_SOURCE}`;
 
-  const [vehicles, alerts, leads, quotes, operations, clients, pendings, serviceRecords, appRequests] = await Promise.all([
+  const [vehicles, alerts, leads, quotes, operations, clients, pendings, serviceRecords, appRequests, rule] = await Promise.all([
     safe("autos", db(`gestion_jd_vehicles?select=id,brand,model,license_plate,status,exit_date,sale_price,buyer_name,buyer_phone,has_credit,credit_start_date,credit_total_installments&${source}`), errors),
     safe("seguimientos", db("commercial_alerts?select=id,vehicle_id,client_name,alert_type,alert_date,status"), errors),
     safe("leads", db("meli_leads?select=lead_key,source,buyer_name,status,date_created,raw_json"), errors),
@@ -356,10 +373,11 @@ export async function runDailyRoutine(options = {}) {
     safe("pendientes", db(`gestion_jd_pendientes?select=id,title,completed_at&${source}`), errors),
     safe("libreta", db("gestion_jd_service_records?select=vehicle_id,fecha,kilometros,tipo"), errors),
     safe("solicitudes", db("gestion_jd_client_requests?select=id,tipo,created_at,client:gestion_jd_clients(nombre)&estado=eq.nueva&order=created_at.asc"), errors),
+    serviceRule(),
   ]);
 
   // 1. Seguimientos que faltan.
-  const newAlerts = alertsToCreate(vehicles, alerts, todayInArgentina(), serviceRecords);
+  const newAlerts = alertsToCreate(vehicles, alerts, todayInArgentina(), serviceRecords, rule);
   let createdAlerts = 0;
   if (newAlerts.length && !dryRun) {
     try {

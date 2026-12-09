@@ -77,11 +77,24 @@ export type ClientRequest = {
 
 export type Favorite = { price_list_id: string; precio_al_guardar: number | null; created_at: string };
 
+export type Sucursal = { nombre: string; direccion: string; mapa?: string; horarios: string[]; telefonos: string[] };
+
+/** Lo que la agencia edita en el CRM (MI-JD > Configuración). */
+export type AgencyConfig = {
+  whatsapp: string;
+  sucursales: Sucursal[];
+  service_km: number;
+  service_meses: number;
+  precio_catalogo: "contado" | "lista" | "ambos";
+};
+
 export type Me = {
   client: { id: string; nombre: string; dni: string; email: string | null; celular: string | null; telefono: string | null } | null;
   vehicles: Vehicle[];
   requests: ClientRequest[];
   favorites: Favorite[];
+  /** Falta si la API es anterior a la configuracion desde el CRM. */
+  config?: AgencyConfig;
 };
 
 export type CatalogItem = {

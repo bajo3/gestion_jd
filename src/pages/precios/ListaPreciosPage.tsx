@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ChevronDown, Loader2, Plus, Printer, Search, TriangleAlert, X } from "lucide-react";
 import { PriceListItemCard } from "@/components/precios/PriceListItemCard";
 import { SheetConflictPanel } from "@/components/precios/SheetConflictPanel";
@@ -67,8 +68,11 @@ export function ListaPreciosPage() {
   const [loading, setLoading] = useState(true);
   const [term, setTerm] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("disponibles");
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // ?unidad=<id> (desde Mi JD > Catalogo): abre esa unidad, aunque este vendida.
+  const [searchParams] = useSearchParams();
+  const focusId = searchParams.get("unidad");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(focusId ? "todos" : "disponibles");
+  const [expandedId, setExpandedId] = useState<string | null>(focusId);
   const [creating, setCreating] = useState(false);
   const [printing, setPrinting] = useState(false);
   const [printMenuOpen, setPrintMenuOpen] = useState(false);
@@ -132,6 +136,11 @@ export function ListaPreciosPage() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (loading || !focusId) return;
+    window.requestAnimationFrame(() => document.getElementById(`unidad-${focusId}`)?.scrollIntoView({ block: "center" }));
+  }, [loading, focusId]);
 
   const brands = useMemo(
     () => [...new Set(items.map((item) => item.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es")),
@@ -516,16 +525,17 @@ export function ListaPreciosPage() {
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {brandItems.map((item) => (
-              <PriceListItemCard
-                key={`${item.id}-${item.updatedAt}`}
-                item={item}
-                expanded={expandedId === item.id}
-                onToggle={() => setExpandedId((current) => (current === item.id ? null : item.id))}
-                onSave={(input) => handleSave(item.id, input)}
-                onDelete={() => handleDelete(item.id)}
-                highlighted={Boolean(item.sheetRow && highlightedRows.has(item.sheetRow))}
-                onHighlight={sheetConnected && item.sheetRow ? (on) => handleHighlight(item, on) : undefined}
-              />
+              <div key={`${item.id}-${item.updatedAt}`} id={`unidad-${item.id}`} className="scroll-mt-24">
+                <PriceListItemCard
+                  item={item}
+                  expanded={expandedId === item.id}
+                  onToggle={() => setExpandedId((current) => (current === item.id ? null : item.id))}
+                  onSave={(input) => handleSave(item.id, input)}
+                  onDelete={() => handleDelete(item.id)}
+                  highlighted={Boolean(item.sheetRow && highlightedRows.has(item.sheetRow))}
+                  onHighlight={sheetConnected && item.sheetRow ? (on) => handleHighlight(item, on) : undefined}
+                />
+              </div>
             ))}
           </div>
         </section>
