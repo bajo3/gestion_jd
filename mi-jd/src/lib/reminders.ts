@@ -1,0 +1,111 @@
+import { KM_UPDATE_DAYS, REMINDER_WINDOW, SERVICE_RULE } from "./rules.ts";
+import type { Vehicle } from "./types.ts";
+
+export type Reminder = {
+  id: string;
+  vehicleId: string;
+  title: string;
+  detail: string;
+  level: "vencido" | "pronto" | "info";
+  action?: "km" | "service";
+  dueDate?: string;
+};
+
+const DAY = 86400000;
+
+function addMonths(iso: string, months: number) {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
+  d.setMonth(d.getMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
+function daysUntil(iso: string) {
+  return Math.round((new Date(`${iso.slice(0, 10)}T12:00:00`).getTime() - Date.now()) / DAY);
+}
+
+/** Km actuales: el mayor entre la ficha y la libreta. */
+export function currentKm(vehicle: Vehicle) {
+  return Math.max(vehicle.kilometers ?? 0, ...vehicle.records.map((r) => r.kilometros ?? 0)) || null;
+}
+
+/** Mismo calculo que usa /api/daily (crm) para el seguimiento service_due. */
+export function nextService(vehicle: Vehicle) {
+  const last = vehicle.records.find((r) => r.tipo === "service");
+  const baseDate = last?.fecha || vehicle.delivered_at;
+  if (!baseDate) return null;
+  const baseKm = last ? last.kilometros : vehicle.records.length ? null : vehicle.kilometers;
+  return {
+    dueDate: addMonths(baseDate, SERVICE_RULE.months),
+    dueKm: baseKm !== null && baseKm !== undefined ? baseKm + SERVICE_RULE.km : null,
+    fromLastService: Boolean(last),
+  };
+}
+
+export function remindersFor(vehicle: Vehicle): Reminder[] {
+  const out: Reminder[] = [];
+  const kmNow = currentKm(vehicle);
+
+  const service = nextService(vehicle);
+  if (service) {
+    const days = daysUntil(service.dueDate);
+    const kmLeft = service.dueKm !== null && kmNow !== null ? service.dueKm - kmNow : null;
+    const overdue = days < 0 || (kmLeft !== null && kmLeft <= 0);
+    const soon = days <= REMINDER_WINDOW.days || (kmLeft !== null && kmLeft <= REMINDER_WINDOW.km);
+    const parts = [`antes del ${service.dueDate.split("-").reverse().join("/")}`];
+    if (service.dueKm !== null) parts.push(`o a los ${service.dueKm.toLocaleString("es-AR")} km`);
+    out.push({
+      id: `${vehicle.id}-service`,
+      vehicleId: vehicle.id,
+      title: overdue ? "Service vencido" : "Próximo service",
+      detail: `${service.fromLastService ? "" : "Primer service: "}${parts.join(" ")}, lo que llegue primero.`,
+      level: overdue ? "vencido" : soon ? "pronto" : "info",
+      action: "service",
+      dueDate: service.dueDate,
+    });
+  }
+
+  const vtv = vehicle.records.find((r) => r.tipo === "vtv" && r.vencimiento);
+  if (vtv?.vencimiento) {
+    const days = daysUntil(vtv.vencimiento);
+    out.push({
+      id: `${vehicle.id}-vtv`,
+      vehicleId: vehicle.id,
+      title: days < 0 ? "VTV vencida" : "VTV",
+      detail: `Vence el ${vtv.vencimiento.split("-").reverse().join("/")}.`,
+      level: days < 0 ? "vencido" : days <= REMINDER_WINDOW.days ? "pronto" : "info",
+      dueDate: vtv.vencimiento,
+    });
+  }
+
+  const lastKm = vehicle.records.find((r) => r.kilometros !== null);
+  const kmBase = lastKm?.fecha || vehicle.delivered_at;
+  if (kmBase && -daysUntil(kmBase) >= KM_UPDATE_DAYS) {
+    out.push({
+      id: `${vehicle.id}-km`,
+      vehicleId: vehicle.id,
+      title: "¿Cuántos km tiene?",
+      detail: "Actualizá el kilometraje para que te avisemos a tiempo del próximo service.",
+      level: "info",
+      action: "km",
+    });
+  }
+
+  if (vehicle.has_credit && vehicle.credit_due_day) {
+    const now = new Date();
+    let due = new Date(now.getFullYear(), now.getMonth(), vehicle.credit_due_day, 12);
+    if (due.getTime() < now.getTime() - DAY) due = new Date(now.getFullYear(), now.getMonth() + 1, vehicle.credit_due_day, 12);
+    const days = Math.round((due.getTime() - now.getTime()) / DAY);
+    if (days <= 7) {
+      out.push({
+        id: `${vehicle.id}-cuota`,
+        vehicleId: vehicle.id,
+        title: "Cuota del crédito",
+        detail: `Vence el ${due.toLocaleDateString("es-AR")}.`,
+        level: "pronto",
+      });
+    }
+  }
+
+  const order = { vencido: 0, pronto: 1, info: 2 };
+  return out.sort((a, b) => order[a.level] - order[b.level]);
+}

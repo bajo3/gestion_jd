@@ -1,0 +1,87 @@
+export type ServiceRecord = {
+  id: string;
+  vehicle_id: string;
+  fecha: string;
+  kilometros: number | null;
+  tipo: RecordType;
+  descripcion: string | null;
+  taller: string | null;
+  costo: number | null;
+  vencimiento: string | null;
+  source: "agencia" | "cliente";
+  photo_url: string | null;
+  created_at: string;
+};
+
+export type RecordType = "service" | "reparacion" | "cubiertas" | "bateria" | "vtv" | "km" | "otro";
+
+export type VehicleDocument = {
+  id: string;
+  file_name: string;
+  file_type: string | null;
+  file_url: string | null;
+  category: string | null;
+  created_at: string;
+};
+
+export type Vehicle = {
+  id: string;
+  brand: string | null;
+  model: string | null;
+  license_plate: string | null;
+  year: number | null;
+  vin: string | null;
+  color: string | null;
+  kilometers: number | null;
+  exit_date: string | null;
+  delivered_at: string | null;
+  has_credit: boolean | null;
+  credit_start_date: string | null;
+  credit_total_installments: number | null;
+  credit_due_day: number | null;
+  credit_installments_text: string | null;
+  records: ServiceRecord[];
+  documents: VehicleDocument[];
+};
+
+export type RequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad";
+export type RequestState = "nueva" | "en_curso" | "resuelta" | "descartada";
+
+export type ClientRequest = {
+  id: string;
+  tipo: RequestType;
+  estado: RequestState;
+  mensaje: string | null;
+  kilometros: number | null;
+  respuesta: string | null;
+  vehicle_id: string | null;
+  price_list_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Favorite = { price_list_id: string; precio_al_guardar: number | null; created_at: string };
+
+export type Me = {
+  client: { id: string; nombre: string; dni: string; email: string | null; celular: string | null; telefono: string | null } | null;
+  vehicles: Vehicle[];
+  requests: ClientRequest[];
+  favorites: Favorite[];
+};
+
+export type CatalogItem = {
+  id: string;
+  brand: string;
+  unit: string;
+  year_label: string | null;
+  km_label: string | null;
+  version: string | null;
+  color: string | null;
+  fuel: string | null;
+  gearbox: string | null;
+  cash_price: number | null;
+  list_price: number | null;
+  currency: string;
+  photo_url: string | null;
+  sort_order: number;
+};
