@@ -35,6 +35,7 @@ type DbPriceListItem = {
   currency?: string | null;
   control_mark?: string | null;
   photo_url?: string | null;
+  photos?: string[] | null;
   is_public?: boolean | null;
   sheet_row?: number | null;
   sheet_snapshot?: string | null;
@@ -71,6 +72,7 @@ function mapDbItem(item: DbPriceListItem): PriceListItem {
     currency: toCurrency(item.currency),
     controlMark: item.control_mark ?? "",
     photoUrl: item.photo_url ?? "",
+    photos: Array.isArray(item.photos) && item.photos.length ? item.photos : item.photo_url ? [item.photo_url] : [],
     isPublic: item.is_public !== false,
     sheetRow: toNumber(item.sheet_row),
     sheetSnapshot: item.sheet_snapshot ?? "",
@@ -215,6 +217,7 @@ export async function createPriceListItem(input: PriceListItemInput) {
   const item: PriceListItem = {
     ...input,
     id: generateId(),
+    photos: input.photoUrl ? [input.photoUrl] : [],
     sheetSnapshot: "",
     createdAt: now,
     updatedAt: now,
@@ -248,6 +251,7 @@ export async function updatePriceListItem(id: string, input: PriceListItemInput)
   const item: PriceListItem = {
     ...input,
     id,
+    photos: current?.photos ?? (input.photoUrl ? [input.photoUrl] : []),
     sheetSnapshot: current?.sheetSnapshot ?? "",
     createdAt: current?.createdAt ?? new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -544,4 +548,33 @@ export async function resolveConflictWithSheet(conflict: SheetConflict) {
 export async function resolveConflictWithWeb(conflict: SheetConflict) {
   const { item } = await pushItemToSheet(conflict.item);
   return item;
+}
+
+// --- Fotos del catalogo (Mi JD) ----------------------------------------------
+
+const PHOTOS_BUCKET = "vehicle-files";
+
+/** Sube una foto (ya achicada) de una unidad y devuelve su URL publica. */
+export async function uploadCatalogPhoto(itemId: string, file: Blob) {
+  if (!supabase) throw new Error("Supabase no esta configurado.");
+  const path = `catalogo/${itemId}/${generateId()}.jpg`;
+  const { error } = await supabase.storage.from(PHOTOS_BUCKET).upload(path, file, { contentType: "image/jpeg", upsert: false });
+  if (error) throw new Error(error.message);
+  return supabase.storage.from(PHOTOS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
+/** Guarda el orden de las fotos. La primera queda tambien como photo_url (portada). */
+export async function updatePriceListPhotos(id: string, photos: string[]) {
+  if (!supabase) throw new Error("Supabase no esta configurado.");
+  const { error } = await supabase
+    .from(PRICE_LIST_TABLE)
+    .update({ photos, photo_url: photos[0] ?? null })
+    .eq("id", id)
+    .eq("app_source", APP_SOURCE);
+  if (error) {
+    if (/photos/.test(error.message)) throw new Error("Falta aplicar la migracion 20261209b_mi_jd_fotos.sql en Supabase.");
+    throw new Error(error.message);
+  }
+  const local = readLocalItems();
+  saveLocalItems(local.map((item) => (item.id === id ? { ...item, photos, photoUrl: photos[0] ?? "" } : item)));
 }

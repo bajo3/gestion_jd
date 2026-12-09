@@ -39,7 +39,7 @@ const NEW_ITEM_ID = "nuevo";
 type StatusFilter = "disponibles" | "vendidos" | "todos";
 
 function buildNewItem(brand: string): PriceListItem {
-  return { ...emptyPriceListItem(brand), controlMark: "Disponible", id: NEW_ITEM_ID, sheetSnapshot: "", createdAt: "", updatedAt: "" };
+  return { ...emptyPriceListItem(brand), controlMark: "Disponible", id: NEW_ITEM_ID, photos: [], sheetSnapshot: "", createdAt: "", updatedAt: "" };
 }
 
 function describePull(imported: number, created: number, rebranded: number) {

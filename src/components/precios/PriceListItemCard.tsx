@@ -3,6 +3,7 @@ import { ChevronDown, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { PriceListPhotos } from "@/components/precios/PriceListPhotos";
 import { cn } from "@/lib/utils";
 import {
   formatPrice,
@@ -77,6 +78,8 @@ export function PriceListItemCard({
   onHighlight,
 }: PriceListItemCardProps) {
   const [draft, setDraft] = useState<PriceListItemInput>(() => priceListItemToInput(item));
+  // Las fotos se guardan solas (no esperan a "Guardar"); se recuerdan aca si se cierra y abre la tarjeta.
+  const [photos, setPhotos] = useState(item.photos);
   const [cashText, setCashText] = useState(() => formatPriceInput(item.cashPrice));
   const [listText, setListText] = useState(() => formatPriceInput(item.listPrice));
   const [saving, setSaving] = useState(false);
@@ -286,14 +289,18 @@ export function PriceListItemCard({
                 />
               </label>
             ))}
-            <label className="col-span-2 space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Foto (URL)</span>
-              <Input
-                value={draft.photoUrl}
-                placeholder="https://..."
-                onChange={(event) => setField("photoUrl", event.target.value)}
+            {item.id && item.id !== "nuevo" ? (
+              <PriceListPhotos
+                itemId={item.id}
+                photos={photos}
+                onChange={(next) => {
+                  setPhotos(next);
+                  setField("photoUrl", next[0] ?? "");
+                }}
               />
-            </label>
+            ) : (
+              <p className="col-span-2 text-xs text-slate-500">Guardá la unidad para poder subirle fotos.</p>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">

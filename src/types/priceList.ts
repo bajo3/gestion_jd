@@ -24,6 +24,8 @@ export type PriceListItem = {
   currency: PriceCurrency;
   controlMark: string;
   photoUrl: string;
+  /** Fotos para el catalogo de Mi JD, en orden (la primera es la portada). */
+  photos: string[];
   isPublic: boolean;
   /** Fila que ocupa este vehiculo en la planilla de Google. null si nunca se escribio ahi. */
   sheetRow: number | null;
@@ -37,7 +39,7 @@ export type PriceListItem = {
 /** Lo editable de un vehiculo: sin ids ni la contabilidad de la sincronizacion. */
 export type PriceListItemInput = Omit<
   PriceListItem,
-  "id" | "createdAt" | "updatedAt" | "sheetSnapshot"
+  "id" | "createdAt" | "updatedAt" | "sheetSnapshot" | "photos"
 >;
 
 export function emptyPriceListItem(brand = ""): PriceListItemInput {
