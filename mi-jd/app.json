@@ -9,7 +9,7 @@
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0C0C0E",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/logo-dark.png",
       "resizeMode": "contain",
       "backgroundColor": "#0C0C0E"
     },

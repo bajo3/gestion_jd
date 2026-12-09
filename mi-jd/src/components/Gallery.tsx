@@ -9,24 +9,25 @@ function indexFrom(event: NativeSyntheticEvent<NativeScrollEvent>, width: number
   return Math.round(event.nativeEvent.contentOffset.x / Math.max(1, width));
 }
 
-function Counter({ index, total }: { index: number; total: number }) {
+function Counter({ index, total, bottom }: { index: number; total: number; bottom: number }) {
   if (total < 2) return null;
   return (
-    <View style={styles.counter} pointerEvents="none">
+    <View style={[styles.counter, { bottom }]} pointerEvents="none">
       <Text style={[type.micro, { color: color.text }]}>{index + 1} / {total}</Text>
     </View>
   );
 }
 
 /** Galeria deslizable de ancho completo. Tocar una foto abre el visor a pantalla completa. */
-export function Gallery({ photos, height, rounded = false }: { photos: string[]; height?: number; rounded?: boolean }) {
+/** overlap: cuanto tapa el contenido de abajo (para subir los puntitos). */
+export function Gallery({ photos, height, rounded = false, overlap = 0 }: { photos: string[]; height?: number; rounded?: boolean; overlap?: number }) {
   const { width: screen } = useWindowDimensions();
   const width = rounded ? screen - space.xl * 2 : screen;
   const h = height ?? Math.round(width * 0.75);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
 
-  if (!photos.length) return <Photo style={{ width, height: h, borderRadius: rounded ? radius.lg : 0 }} />;
+  if (!photos.length) return <Photo brand style={{ width, height: h, borderRadius: rounded ? radius.lg : 0 }} />;
 
   return (
     <View style={{ width, height: h, borderRadius: rounded ? radius.lg : 0, overflow: "hidden" }}>
@@ -44,13 +45,13 @@ export function Gallery({ photos, height, rounded = false }: { photos: string[];
         )}
       />
       {photos.length > 1 ? (
-        <View style={styles.dots} pointerEvents="none">
+        <View style={[styles.dots, { bottom: space.md + overlap }]} pointerEvents="none">
           {photos.slice(0, 12).map((_, i) => (
             <View key={i} style={[styles.dot, i === Math.min(index, 11) && styles.dotActive]} />
           ))}
         </View>
       ) : null}
-      <Counter index={index} total={photos.length} />
+      <Counter index={index} total={photos.length} bottom={space.md + overlap} />
       <PhotoViewer photos={photos} start={viewer} onClose={() => setViewer(null)} />
     </View>
   );
@@ -117,7 +118,7 @@ export function PhotoViewer({ photos, start, onClose }: { photos: string[]; star
 const styles = StyleSheet.create({
   dots: { position: "absolute", bottom: space.md, alignSelf: "center", flexDirection: "row", gap: 5 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(243,242,239,0.45)" },
-  dotActive: { backgroundColor: color.text, width: 16 },
+  dotActive: { backgroundColor: color.brand, width: 16 },
   counter: {
     position: "absolute",
     right: space.md,
@@ -140,5 +141,5 @@ const styles = StyleSheet.create({
   },
   viewerBottom: { position: "absolute", bottom: 0, left: 0, right: 0, paddingBottom: space.md },
   thumb: { width: 64, height: 48, borderRadius: radius.sm, opacity: 0.55 },
-  thumbActive: { opacity: 1, borderWidth: 2, borderColor: color.text },
+  thumbActive: { opacity: 1, borderWidth: 2, borderColor: color.brand },
 });

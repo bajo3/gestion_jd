@@ -1,6 +1,6 @@
 // Sistema de diseño de Mi JD.
 // Oscuro y sobrio como la marca (negro y blanco). Neutros apenas tibios, nunca negro ni blanco puros.
-// Un solo acento, el rojo de la marca, para lo que pide atención: favoritos, avisos, novedades.
+// Un solo acento, el rojo del logo: acciones principales, selecciones, favoritos y avisos.
 
 export const color = {
   bg: "#0C0C0E",
@@ -12,6 +12,13 @@ export const color = {
   textMuted: "#A3A2A8",
   textFaint: "#7C7B82",
   onLight: "#0C0C0E",
+  /** Rojo del logo: botones principales, selecciones, pestaña activa. Texto encima: onBrand. */
+  brand: "#EC1853",
+  brandPressed: "#C9124A",
+  brandSoft: "rgba(236,24,83,0.16)",
+  brandGlow: "rgba(236,24,83,0.28)",
+  onBrand: "#FBF9F7",
+  /** Version mas clara del rojo para texto chico e iconos sobre fondo oscuro (contraste AA). */
   accent: "#F23D6D",
   accentSoft: "rgba(242,61,109,0.14)",
   success: "#52C28C",
@@ -54,3 +61,6 @@ export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const;
 
 /** Area tactil minima. */
 export const HIT = 44;
+
+/** Duraciones de animacion (salida rapida, nunca mas de 400 ms). */
+export const motion = { fast: 160, base: 260, slow: 380 } as const;

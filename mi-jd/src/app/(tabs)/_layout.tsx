@@ -9,7 +9,7 @@ import { color, font } from "@/theme";
 
 function icon(active: IconName, idle: IconName) {
   return ({ color: tint, focused }: { color: ColorValue; focused: boolean }) => (
-    <Ionicons name={focused ? active : idle} color={tint as string} size={23} />
+    <Ionicons name={focused ? active : idle} color={focused ? color.brand : (tint as string)} size={23} />
   );
 }
 
@@ -31,7 +31,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: color.text,
         tabBarInactiveTintColor: color.textFaint,
         tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 11, lineHeight: 14, minHeight: 14, marginTop: 2 },
-        tabBarBadgeStyle: { backgroundColor: color.accent, color: color.text, fontFamily: font.bold, fontSize: 11 },
+        tabBarBadgeStyle: { backgroundColor: color.brand, color: color.onBrand, fontFamily: font.bold, fontSize: 11 },
       }}
       screenListeners={{ tabPress: () => haptic.select() }}
     >

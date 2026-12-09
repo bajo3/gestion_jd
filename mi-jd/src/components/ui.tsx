@@ -19,8 +19,9 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { color, font, HIT, radius, space, type } from "@/theme";
+import { color, font, HIT, motion, radius, space, type } from "@/theme";
 import { haptic } from "@/lib/haptics";
+import { BrandMark, BrandSplash, useReducedMotion } from "./motion";
 
 export { color } from "@/theme";
 export type IconName = ComponentProps<typeof Ionicons>["name"];
@@ -76,8 +77,11 @@ export function Screen({
   edges = ["top"],
   contentStyle,
   footer,
+  transparent,
 }: {
   children: ReactNode;
+  /** Sin fondo propio (para poner un degrade detras). */
+  transparent?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   edges?: ("top" | "bottom")[];
@@ -86,7 +90,7 @@ export function Screen({
   footer?: ReactNode;
 }) {
   return (
-    <SafeAreaView style={s.safe} edges={edges}>
+    <SafeAreaView style={[s.safe, transparent && { backgroundColor: "transparent" }]} edges={edges}>
       <ScrollView
         contentContainerStyle={[s.scroll, contentStyle]}
         keyboardShouldPersistTaps="handled"
@@ -108,6 +112,7 @@ export function LargeTitle({ title, subtitle, right }: { title: string; subtitle
     <View style={s.largeTitle}>
       <View style={{ flex: 1, gap: 2 }}>
         <T variant="title">{title}</T>
+        <BrandMark style={{ marginTop: 4, marginBottom: 6 }} />
         {subtitle ? <T tone="muted">{subtitle}</T> : null}
       </View>
       {right}
@@ -262,7 +267,7 @@ export function Button({
   size?: "lg" | "md";
 }) {
   const palette: Record<ButtonVariant, { bg: string; fg: string; border?: string }> = {
-    primary: { bg: color.text, fg: color.onLight },
+    primary: { bg: color.brand, fg: color.onBrand },
     secondary: { bg: color.elevated, fg: color.text, border: color.line },
     ghost: { bg: "transparent", fg: color.text },
     danger: { bg: color.dangerSoft, fg: color.danger },
@@ -454,8 +459,8 @@ export function Avatar({ name, size = 56 }: { name: string; size?: number }) {
     .map((w) => w[0]?.toUpperCase())
     .join("");
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.elevated, alignItems: "center", justifyContent: "center" }}>
-      <Text style={[type.headline, { color: color.text, fontSize: size * 0.38, lineHeight: size * 0.46 }]}>{initials || "JD"}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" }}>
+      <Text style={[type.headline, { color: color.onBrand, fontSize: size * 0.38, lineHeight: size * 0.46 }]}>{initials || "JD"}</Text>
     </View>
   );
 }
@@ -481,8 +486,8 @@ export function Chip({
       accessibilityState={{ selected: Boolean(active) }}
       style={({ pressed }) => [s.chip, active && s.chipActive, pressed && s.pressed]}
     >
-      {icon ? <Ionicons name={icon} size={16} color={active ? color.onLight : color.textMuted} /> : null}
-      <Text style={[type.label, { color: active ? color.onLight : color.text }]} maxFontSizeMultiplier={1.3}>
+      {icon ? <Ionicons name={icon} size={16} color={active ? color.onBrand : color.textMuted} /> : null}
+      <Text style={[type.label, { color: active ? color.onBrand : color.text }]} maxFontSizeMultiplier={1.3}>
         {label}
       </Text>
     </Pressable>
@@ -522,7 +527,7 @@ export function Segmented<V extends string>({
             accessibilityState={{ selected: active }}
             style={[s.segment, active && s.segmentActive]}
           >
-            <Text style={[type.label, { color: active ? color.onLight : color.textMuted }]}>{o.label}</Text>
+            <Text style={[type.label, { color: active ? color.onBrand : color.textMuted }]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -554,9 +559,16 @@ export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: 
 
 export function ProgressBar({ value, tone = "default" }: { value: number; tone?: "default" | "warning" | "danger" }) {
   const fill = tone === "danger" ? color.danger : tone === "warning" ? color.warning : color.text;
+  const target = Math.max(0.03, Math.min(1, value));
+  const reduce = useReducedMotion();
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (reduce) return anim.setValue(target);
+    Animated.timing(anim, { toValue: target, duration: 700, delay: 150, useNativeDriver: false }).start();
+  }, [anim, target, reduce]);
   return (
     <View style={s.progressTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(value * 100) }}>
-      <View style={[s.progressFill, { width: `${Math.max(3, Math.min(100, value * 100))}%`, backgroundColor: fill }]} />
+      <Animated.View style={[s.progressFill, { width: anim.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] }), backgroundColor: fill }]} />
     </View>
   );
 }
@@ -599,11 +611,7 @@ export function EmptyState({
 }
 
 export function Loading() {
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: color.bg }}>
-      <ActivityIndicator color={color.textMuted} />
-    </View>
-  );
+  return <BrandSplash />;
 }
 
 /** Bloque gris que late mientras carga (sin animacion si el sistema pide menos movimiento). */
@@ -615,8 +623,8 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
       if (reduce) return;
       loop = Animated.loop(
         Animated.sequence([
-          Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0.5, duration: 700, useNativeDriver: true }),
+          Animated.timing(opacity, { toValue: 1, duration: motion.slow * 2, useNativeDriver: Platform.OS !== "web" }),
+          Animated.timing(opacity, { toValue: 0.5, duration: motion.slow * 2, useNativeDriver: Platform.OS !== "web" }),
         ]),
       );
       loop.start();
@@ -666,7 +674,7 @@ export const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
   },
-  input: { flex: 1, color: color.text, fontSize: 17, fontFamily: font.medium, paddingVertical: 12, ...Platform.select({ web: { outlineWidth: 0 }, default: {} }) },
+  input: { flex: 1, color: color.text, fontSize: 17, fontFamily: font.medium, paddingVertical: 12, ...Platform.select({ web: { outlineStyle: "none" } as unknown as TextStyle, default: {} }) },
   inputMultiline: { alignItems: "flex-start" },
   chip: {
     flexDirection: "row",
@@ -679,10 +687,10 @@ export const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: color.line,
   },
-  chipActive: { backgroundColor: color.text, borderColor: color.text },
+  chipActive: { backgroundColor: color.brand, borderColor: color.brand },
   segmented: { flexDirection: "row", backgroundColor: color.surface, borderRadius: radius.md, padding: 4, gap: 4 },
   segment: { flex: 1, minHeight: 40, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  segmentActive: { backgroundColor: color.text },
+  segmentActive: { backgroundColor: color.brand },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
   progressTrack: { height: 6, borderRadius: 3, backgroundColor: color.elevated, overflow: "hidden" },
   progressFill: { height: 6, borderRadius: 3 },

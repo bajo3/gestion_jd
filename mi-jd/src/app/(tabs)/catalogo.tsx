@@ -6,6 +6,7 @@ import { brandLabel, SORT_LABELS, sortCatalog, useCatalog, type SortKey } from "
 import { useFavorites } from "@/lib/favorites";
 import { CatalogCard } from "@/components/CatalogCard";
 import { Chip, ChipRow, EmptyState, IconButton, Notice, Row, SearchField, Sheet, SheetOption, Skeleton, T } from "@/components/ui";
+import { BrandMark, FadeIn } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 
 function normalize(value: string) {
@@ -47,6 +48,7 @@ export default function Catalogo() {
       <Row style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <View style={{ flex: 1 }}>
           <T variant="title">Catálogo</T>
+          <BrandMark style={{ marginTop: 4, marginBottom: 6 }} />
           <T tone="muted">{items.length ? `${items.length} unidades disponibles` : "Unidades disponibles en la agencia"}</T>
         </View>
         <View>
@@ -61,7 +63,7 @@ export default function Catalogo() {
                 height: 18,
                 borderRadius: 9,
                 paddingHorizontal: 4,
-                backgroundColor: color.accent,
+                backgroundColor: color.brand,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -95,7 +97,11 @@ export default function Catalogo() {
       <FlatList
         data={loading && !items.length ? [] : visible}
         keyExtractor={(i) => i.id}
-        renderItem={({ item }) => <CatalogCard item={item} />}
+        renderItem={({ item, index }) => (
+          <FadeIn delay={index < 4 ? index * 70 : 0}>
+            <CatalogCard item={item} />
+          </FadeIn>
+        )}
         ListHeaderComponent={header}
         ItemSeparatorComponent={() => <View style={{ height: space.xl }} />}
         ListEmptyComponent={

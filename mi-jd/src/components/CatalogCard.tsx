@@ -8,6 +8,7 @@ import { money } from "@/lib/format";
 import type { CatalogItem } from "@/lib/types";
 import { IconButton, T } from "./ui";
 import { Photo } from "./Photo";
+import { Pop } from "./motion";
 
 /** Etiqueta sobre la foto (alto contraste, se lee sobre cualquier imagen). */
 export function PhotoBadge({ label, tone = "light", icon }: { label: string; tone?: "light" | "success"; icon?: "arrow-down" | "sparkles" }) {
@@ -41,20 +42,22 @@ export function CatalogCard({ item }: { item: CatalogItem }) {
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.media}>
-        <Photo uri={photos[0]} style={StyleSheet.absoluteFill} />
+        <Photo uri={photos[0]} style={StyleSheet.absoluteFill} brand priority="high" />
         <View style={styles.badges} pointerEvents="none">
           {drop ? <PhotoBadge label={`BAJÓ ${money(drop.diff, item.currency)}`} tone="success" icon="arrow-down" /> : null}
           {isNew(item) ? <PhotoBadge label="NUEVO INGRESO" /> : null}
         </View>
         <View style={styles.heart}>
-          <IconButton
-            icon={fav ? "heart" : "heart-outline"}
-            tone={fav ? "accent" : "default"}
-            variant="glass"
-            size={40}
-            label={fav ? "Quitar de favoritos" : "Guardar en favoritos"}
-            onPress={() => void toggle(item)}
-          />
+          <Pop trigger={fav}>
+            <IconButton
+              icon={fav ? "heart" : "heart-outline"}
+              tone={fav ? "accent" : "default"}
+              variant="glass"
+              size={40}
+              label={fav ? "Quitar de favoritos" : "Guardar en favoritos"}
+              onPress={() => void toggle(item)}
+            />
+          </Pop>
         </View>
         {photos.length > 1 ? (
           <View style={styles.count} pointerEvents="none">
@@ -93,7 +96,7 @@ export function CatalogMini({ item, width = 232 }: { item: CatalogItem; width?: 
       style={({ pressed }) => [{ width, gap: space.sm }, pressed && styles.pressed]}
     >
       <View style={{ width, height: Math.round(width * 0.68), borderRadius: radius.md, overflow: "hidden" }}>
-        <Photo uri={photos[0]} style={StyleSheet.absoluteFill} />
+        <Photo uri={photos[0]} style={StyleSheet.absoluteFill} brand />
         {isNew(item) ? (
           <View style={[styles.badges, { top: space.sm, left: space.sm }]}>
             <PhotoBadge label="NUEVO" />

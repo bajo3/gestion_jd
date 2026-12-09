@@ -14,6 +14,7 @@ import { Plate } from "@/components/Plate";
 import { Photo } from "@/components/Photo";
 import { PhotoViewer } from "@/components/Gallery";
 import { Button, EmptyState, ListGroup, ListRow, Notice, Pill, Row, Screen, Section, Surface, T, LargeTitle } from "@/components/ui";
+import { BrandMark, FadeIn } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 
 function TimelineItem({ record, last, onPhoto }: { record: ServiceRecord; last: boolean; onPhoto: (uri: string) => void }) {
@@ -22,7 +23,7 @@ function TimelineItem({ record, last, onPhoto }: { record: ServiceRecord; last: 
     <View style={{ flexDirection: "row", gap: space.md }}>
       <View style={{ alignItems: "center", width: 36 }}>
         <View style={[styles.node, record.source === "agencia" && styles.nodeAgency]}>
-          <Ionicons name={RECORD_ICONS[record.tipo] ?? "document-text"} size={17} color={record.source === "agencia" ? color.onLight : color.text} />
+          <Ionicons name={RECORD_ICONS[record.tipo] ?? "document-text"} size={17} color={record.source === "agencia" ? color.onBrand : color.text} />
         </View>
         {!last ? <View style={styles.rail} /> : null}
       </View>
@@ -96,11 +97,13 @@ export default function MiAuto() {
           <View style={{ flex: 1 }}>
             <T variant="micro" tone="faint">{[vehicle.brand, vehicle.year].filter(Boolean).join(" · ").toUpperCase()}</T>
             <T variant="title" numberOfLines={2}>{vehicle.model || vehicleName(vehicle)}</T>
+            <BrandMark style={{ marginTop: 6 }} />
           </View>
           {vehicle.license_plate ? <Plate value={vehicle.license_plate} /> : null}
         </Row>
       </View>
 
+      <FadeIn delay={80}>
       <Surface style={{ gap: space.lg, padding: space.xl }}>
         <ServiceProgress vehicle={vehicle} />
         <Row gap={space.md}>
@@ -119,6 +122,7 @@ export default function MiAuto() {
           />
         </Row>
       </Surface>
+      </FadeIn>
 
       {reminders.length ? <Section title="Recordatorios">{reminders.map((r) => <ReminderCard key={r.id} reminder={r} />)}</Section> : null}
 
@@ -177,6 +181,6 @@ export default function MiAuto() {
 
 const styles = StyleSheet.create({
   node: { width: 36, height: 36, borderRadius: 18, backgroundColor: color.elevated, alignItems: "center", justifyContent: "center" },
-  nodeAgency: { backgroundColor: color.text },
+  nodeAgency: { backgroundColor: color.brand },
   rail: { flex: 1, width: 2, backgroundColor: color.line, marginTop: 4, marginBottom: -2 },
 });

@@ -6,6 +6,7 @@ import { useSession } from "@/lib/session";
 import { haptic } from "@/lib/haptics";
 import { CodeInput } from "@/components/CodeInput";
 import { Button, Field, Notice, Screen, StickyBar, T } from "@/components/ui";
+import { BrandMark } from "@/components/motion";
 import { color, space } from "@/theme";
 
 /** mijd://activar?c=123456&dni=30123456 (viene del QR o del WhatsApp de la agencia). */
@@ -50,6 +51,7 @@ export default function Activar() {
       >
         <View style={{ gap: space.sm }}>
           <T variant="title">Activá tu cuenta</T>
+          <BrandMark style={{ marginBottom: 4 }} />
           <T tone="muted">Usá el código de 6 números que te dio la agencia. Después elegís una contraseña para entrar las próximas veces.</T>
         </View>
         <Field label="DNI" keyboardType="number-pad" value={dni} onChangeText={(t) => setDni(t.replace(/\D/g, ""))} placeholder="Sin puntos" />

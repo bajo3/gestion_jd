@@ -27,7 +27,7 @@ function Stepper({ step }: { step: number }) {
               <Ionicons
                 name={done ? "checkmark-circle" : current ? "radio-button-on" : "ellipse-outline"}
                 size={18}
-                color={done || current ? color.text : color.line}
+                color={done || current ? color.brand : color.line}
               />
             </View>
           );
@@ -68,7 +68,7 @@ export function RequestCard({ request, unread, unitTitle }: { request: ClientReq
           <View style={{ gap: 6 }}>
             <Row>
               <View style={styles.jd}>
-                <T variant="micro" tone="onLight">JD</T>
+                <T variant="micro" style={{ color: color.onBrand }}>JD</T>
               </View>
               <T variant="label">Respuesta de la agencia</T>
               <T variant="caption" tone="faint">{relative(request.updated_at)}</T>
@@ -85,6 +85,6 @@ const styles = StyleSheet.create({
   icon: { width: 38, height: 38, borderRadius: radius.md, backgroundColor: color.elevated, alignItems: "center", justifyContent: "center" },
   track: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12 },
   line: { flex: 1, height: 2, backgroundColor: color.line, marginHorizontal: 2 },
-  lineDone: { backgroundColor: color.text },
-  jd: { width: 24, height: 24, borderRadius: 12, backgroundColor: color.text, alignItems: "center", justifyContent: "center" },
+  lineDone: { backgroundColor: color.brand },
+  jd: { width: 24, height: 24, borderRadius: 12, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
 });

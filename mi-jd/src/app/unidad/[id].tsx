@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { FlatList, ScrollView, Share, StyleSheet, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import { Animated, FlatList, Platform, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -16,7 +16,8 @@ import { Gallery } from "@/components/Gallery";
 import { CatalogMini, PhotoBadge } from "@/components/CatalogCard";
 import { toast } from "@/components/Toast";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Row, Section, Skeleton, StickyBar, Surface, T, type IconName } from "@/components/ui";
-import { color, space } from "@/theme";
+import { FadeIn, Pop } from "@/components/motion";
+import { color, space, type } from "@/theme";
 
 type Spec = { icon: IconName; label: string; value: string | null | undefined };
 
@@ -57,6 +58,9 @@ function similarTo(item: CatalogItem, items: CatalogItem[]) {
 export default function Unidad() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const galleryHeight = Math.round(width * 0.75);
+  const scrollY = useRef(new Animated.Value(0)).current;
   const { items, loading } = useCatalog();
   const { me, refresh } = useSession();
   const { isFavorite, favoriteOf, toggle } = useFavorites();
@@ -71,13 +75,15 @@ export default function Unidad() {
       {item ? (
         <Row>
           <IconButton icon="share-outline" label="Compartir" variant="glass" onPress={() => void share(item)} />
-          <IconButton
-            icon={isFavorite(item.id) ? "heart" : "heart-outline"}
-            tone={isFavorite(item.id) ? "accent" : "default"}
-            label={isFavorite(item.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
-            variant="glass"
-            onPress={() => void toggle(item)}
-          />
+          <Pop trigger={isFavorite(item.id)}>
+            <IconButton
+              icon={isFavorite(item.id) ? "heart" : "heart-outline"}
+              tone={isFavorite(item.id) ? "accent" : "default"}
+              label={isFavorite(item.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
+              variant="glass"
+              onPress={() => void toggle(item)}
+            />
+          </Pop>
         </Row>
       ) : null}
     </View>
@@ -145,9 +151,23 @@ export default function Unidad() {
 
   return (
     <View style={{ flex: 1, backgroundColor: color.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.xxxl }}>
-        <Gallery photos={photos} />
-        <View style={{ paddingHorizontal: space.xl, paddingTop: space.xl, gap: space.xxl }}>
+      <Animated.ScrollView
+        contentContainerStyle={{ paddingBottom: space.xxxl }}
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== "web" })}
+      >
+        {/* Parallax: la foto se mueve mas lento que el contenido y se agranda al tirar para abajo. */}
+        <Animated.View
+          style={{
+            transform: [
+              { translateY: scrollY.interpolate({ inputRange: [-galleryHeight, 0, galleryHeight], outputRange: [-galleryHeight / 2, 0, galleryHeight * 0.45] }) },
+              { scale: scrollY.interpolate({ inputRange: [-galleryHeight, 0], outputRange: [1.6, 1], extrapolateRight: "clamp" }) },
+            ],
+          }}
+        >
+          <Gallery photos={photos} height={galleryHeight} overlap={space.lg} />
+        </Animated.View>
+        <FadeIn style={styles.sheet}>
           <View style={{ gap: space.sm }}>
             {drop || isNew(unit) ? (
               <Row>
@@ -201,8 +221,21 @@ export default function Unidad() {
               />
             </Section>
           ) : null}
-        </View>
-      </ScrollView>
+        </FadeIn>
+      </Animated.ScrollView>
+      {/* Barra que aparece al pasar la foto, con el nombre de la unidad. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.header,
+          { height: insets.top + 60, paddingTop: insets.top },
+          { opacity: scrollY.interpolate({ inputRange: [galleryHeight - 140, galleryHeight - 70], outputRange: [0, 1], extrapolate: "clamp" }) },
+        ]}
+      >
+        <Animated.Text numberOfLines={1} style={[type.headline, { color: color.text, fontSize: 18, maxWidth: "60%" }]}>
+          {title}
+        </Animated.Text>
+      </Animated.View>
       {top}
       <StickyBar>
         {canWhatsApp() ? (
@@ -228,6 +261,26 @@ export default function Unidad() {
 }
 
 const styles = StyleSheet.create({
+  sheet: {
+    paddingHorizontal: space.xl,
+    paddingTop: space.xl,
+    gap: space.xxl,
+    backgroundColor: color.bg,
+    marginTop: -space.lg,
+    borderTopLeftRadius: space.xl,
+    borderTopRightRadius: space.xl,
+  },
+  header: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: color.bg,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: color.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   topBar: { position: "absolute", left: space.lg, right: space.lg, flexDirection: "row", justifyContent: "space-between" },
   grid: { flexDirection: "row", flexWrap: "wrap", padding: space.lg, rowGap: space.lg, columnGap: 0 },
   spec: { width: "50%", flexDirection: "row", gap: space.md, alignItems: "flex-start", paddingRight: space.md },

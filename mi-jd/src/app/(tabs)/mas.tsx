@@ -1,4 +1,4 @@
-import { Platform, View } from "react-native";
+import { Image, Platform, View } from "react-native";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
@@ -57,8 +57,8 @@ export default function Cuenta() {
         </ListGroup>
       </Section>
 
-      <View style={{ alignItems: "center", gap: 2 }}>
-        <T variant="caption" tone="faint">{AGENCIA.nombre}</T>
+      <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
+        <Image source={require("../../../assets/logo-dark.png")} style={{ width: 120, height: 35, opacity: 0.85 }} resizeMode="contain" accessibilityLabel={AGENCIA.nombre} />
         <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""}</T>
       </View>
     </Screen>

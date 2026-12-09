@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Image, Pressable, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSession } from "@/lib/session";
@@ -12,14 +13,15 @@ import { VehiclePicker } from "@/components/VehiclePicker";
 import { ServiceProgress } from "@/components/ServiceProgress";
 import { CatalogMini } from "@/components/CatalogCard";
 import { Plate } from "@/components/Plate";
-import { EmptyState, IconButton, ListGroup, ListRow, Notice, Row, Section, Skeleton, Surface, T, Screen, type IconName } from "@/components/ui";
+import { EmptyState, IconButton, ListGroup, ListRow, Notice, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
+import { FadeIn } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.quick, pressed && { opacity: 0.7 }]}>
       <View style={styles.quickIcon}>
-        <Ionicons name={icon} size={22} color={color.text} />
+        <Ionicons name={icon} size={22} color={color.accent} />
       </View>
       <T variant="caption" center numberOfLines={2}>{label}</T>
     </Pressable>
@@ -45,22 +47,27 @@ export default function Inicio() {
 
   return (
     <Screen refreshing={loading} onRefresh={() => void Promise.all([refresh(), catalog.reload()])}>
-      <Row style={{ justifyContent: "space-between", paddingTop: space.sm }}>
-        <View style={{ flex: 1 }}>
-          <T variant="label" tone="muted">{greeting()}</T>
-          <T variant="title">{firstName || "Mi JD"}</T>
-        </View>
+      <FadeIn style={{ gap: space.xl, paddingTop: space.xs }}>
+        <Row style={{ justifyContent: "space-between" }}>
+          <Image source={require("../../../assets/logo-dark.png")} style={styles.logo} resizeMode="contain" accessibilityLabel="Jesús Díaz Automotores" />
+          <View>
+            <IconButton icon="notifications-outline" label="Recordatorios" onPress={() => router.push("/recordatorios")} />
+            {urgent ? <View style={styles.dot} /> : null}
+          </View>
+        </Row>
         <View>
-          <IconButton icon="notifications-outline" label="Recordatorios" onPress={() => router.push("/recordatorios")} />
-          {urgent ? <View style={styles.dot} /> : null}
+          <T variant="label" tone="muted">{greeting()}</T>
+          <T variant="display">{firstName ? `Hola, ${firstName}` : "Hola"}</T>
         </View>
-      </Row>
+      </FadeIn>
 
       <Notice>{error}</Notice>
       <VehiclePicker />
 
       {vehicle ? (
-        <Surface onPress={() => router.navigate("/(tabs)/auto")} accessibilityLabel="Ver mi auto" style={{ padding: space.xl, gap: space.lg }}>
+        <FadeIn delay={80}>
+        <Pressable onPress={() => router.navigate("/(tabs)/auto")} accessibilityRole="button" accessibilityLabel="Ver mi auto" style={({ pressed }) => pressed && { opacity: 0.92, transform: [{ scale: 0.985 }] }}>
+        <LinearGradient colors={["#3A0E1C", "#1C1218", color.surface]} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.hero}>
           <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
             <View style={{ flex: 1, gap: 2 }}>
               <T variant="micro" tone="faint">TU AUTO</T>
@@ -70,7 +77,9 @@ export default function Inicio() {
             {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
           </Row>
           <ServiceProgress vehicle={vehicle} />
-        </Surface>
+        </LinearGradient>
+        </Pressable>
+        </FadeIn>
       ) : me ? (
         <EmptyState
           icon="car-sport-outline"
@@ -83,7 +92,7 @@ export default function Inicio() {
         <Skeleton style={{ height: 210, borderRadius: radius.lg }} />
       )}
 
-      <View style={styles.quickRow}>
+      <FadeIn delay={160} style={styles.quickRow}>
         {vehicle ? (
           <QuickAction icon="speedometer-outline" label="Actualizar km" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "km" } })} />
         ) : null}
@@ -92,12 +101,14 @@ export default function Inicio() {
         ) : null}
         <QuickAction icon="pricetag-outline" label="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
         <QuickAction icon="chatbubble-ellipses-outline" label="Hacer una consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
-      </View>
+      </FadeIn>
 
       {reminders.length ? (
+        <FadeIn delay={220}>
         <Section title="Para tener en cuenta">
           {reminders.map((r) => <ReminderCard key={r.id} reminder={r} />)}
         </Section>
+        </FadeIn>
       ) : null}
 
       {answered.length ? (
@@ -118,6 +129,7 @@ export default function Inicio() {
       ) : null}
 
       {fresh.length || catalog.loading ? (
+        <FadeIn delay={260}>
         <Section title={anyNew ? "Recién ingresados" : "Unidades disponibles"} action="Ver todo" onAction={() => router.navigate("/(tabs)/catalogo")}>
           {catalog.loading && !fresh.length ? (
             <Row gap={space.lg}>
@@ -137,6 +149,7 @@ export default function Inicio() {
             />
           )}
         </Section>
+        </FadeIn>
       ) : null}
 
       {canWhatsApp() ? (
@@ -159,8 +172,10 @@ export default function Inicio() {
 }
 
 const styles = StyleSheet.create({
-  dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.accent, borderWidth: 2, borderColor: color.elevated },
-  inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.accent },
+  logo: { width: 124, height: 36 },
+  hero: { borderRadius: radius.lg, padding: space.xl, gap: space.lg, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.28)" },
+  dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.brand, borderWidth: 2, borderColor: color.elevated },
+  inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
   quickRow: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
   quick: { flex: 1, alignItems: "center", gap: space.sm, maxWidth: 96 },
   quickIcon: { width: 56, height: 56, borderRadius: radius.lg, backgroundColor: color.surface, alignItems: "center", justifyContent: "center" },
