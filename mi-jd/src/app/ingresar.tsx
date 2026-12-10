@@ -79,9 +79,7 @@ export default function Ingresar() {
 
         <View style={{ gap: space.md }}>
           <Button title="Tengo un código de la agencia" variant="secondary" icon="qr-code-outline" onPress={() => router.push("/activar")} />
-          <T variant="caption" tone="faint" center>
-            ¿Te olvidaste la contraseña? Pedile un código nuevo a tu vendedor y entrá con “Tengo un código”.
-          </T>
+          <Button title="Me olvidé la contraseña" variant="ghost" size="md" onPress={() => router.push({ pathname: "/recuperar", params: { dni } })} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

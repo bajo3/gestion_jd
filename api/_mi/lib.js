@@ -166,6 +166,16 @@ function readToken(request) {
 }
 
 /** Devuelve { clientId, account } o tira 401. */
+/** Cliente de la sesion si vino un token valido; si no, null (para endpoints sin sesion obligatoria). */
+export function optionalClientId(request) {
+  return readToken(request)?.c ?? null;
+}
+
+/** Errores de PostgREST/Postgres que significan "falta la migracion" (tabla o columna nueva). */
+export function isMissingSchema(err) {
+  return /42P01|42703|PGRST20[045]|does not exist|Could not find/i.test(String(err?.detail ?? err?.message ?? ""));
+}
+
 export async function requireClient(request) {
   const session = readToken(request);
   if (!session) throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");

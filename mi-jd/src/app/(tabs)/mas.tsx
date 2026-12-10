@@ -66,6 +66,7 @@ export default function Cuenta() {
   const biometric = useBiometricSetting();
   const client = me?.client;
   const favorites = me?.favorites.length ?? 0;
+  const searches = me?.busquedas?.length ?? 0;
   const contact = [client?.celular || client?.telefono, client?.email].filter(Boolean).join(" · ");
 
   return (
@@ -96,6 +97,7 @@ export default function Cuenta() {
         <ListGroup>
           <ListRow icon="notifications-outline" title="Recordatorios" subtitle="Service, VTV, cuotas" onPress={() => router.push("/recordatorios")} />
           <ListRow icon="heart-outline" title="Favoritos" value={favorites ? String(favorites) : undefined} onPress={() => router.push("/favoritos")} />
+          <ListRow icon="notifications-circle-outline" title="Búsquedas guardadas" subtitle="Te avisamos cuando entra un auto así" value={searches ? String(searches) : undefined} onPress={() => router.push("/busquedas")} />
           <ListRow icon="chatbubbles-outline" title="Mis consultas" value={unread.length ? `${unread.length} ${unread.length === 1 ? "nueva" : "nuevas"}` : undefined} onPress={() => router.navigate("/(tabs)/consultas")} />
         </ListGroup>
       </Section>

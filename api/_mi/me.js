@@ -18,14 +18,24 @@ async function clientRequests(clientId) {
   }
 }
 
+/** Busquedas guardadas ("avisame cuando entre"). Sin la migracion 20261210c, ninguna. */
+async function savedSearches(clientId) {
+  try {
+    return await db(`gestion_jd_saved_searches?client_id=eq.${enc(clientId)}&select=id,texto,marca,avisos,created_at&order=created_at.desc`);
+  } catch {
+    return [];
+  }
+}
+
 export default handler(["GET"], async (request) => {
   const { clientId } = await requireClient(request);
-  const [clients, vehicleIds, requests, favorites, config] = await Promise.all([
+  const [clients, vehicleIds, requests, favorites, config, busquedas] = await Promise.all([
     db(`gestion_jd_clients?id=eq.${enc(clientId)}&select=id,nombre,dni,email,celular,telefono,fecha_nacimiento`),
     clientVehicleIds(clientId),
     clientRequests(clientId),
     db(`gestion_jd_favorites?client_id=eq.${enc(clientId)}&select=price_list_id,precio_al_guardar,created_at`),
     agencyConfig(),
+    savedSearches(clientId),
   ]);
 
   let vehicles = [];
@@ -59,6 +69,7 @@ export default handler(["GET"], async (request) => {
     })),
     requests: requests || [],
     favorites: favorites || [],
+    busquedas: busquedas || [],
     // WhatsApp, sucursales y reglas que la agencia edita en el CRM.
     config,
   };

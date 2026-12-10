@@ -549,3 +549,186 @@ export async function saveMiJdConfig(config: MiJdConfig) {
   if (error) throw new Error(configError(error.message));
   return clean;
 }
+
+// Uso de la app (MI-JD > Uso) ---------------------------------------------------------------
+
+export type MiJdAppError = {
+  id: string;
+  mensaje: string;
+  detalle: string | null;
+  pantalla: string | null;
+  fatal: boolean;
+  plataforma: string | null;
+  sistema: string | null;
+  modelo: string | null;
+  version_app: string | null;
+  client_id: string | null;
+  veces: number;
+  resuelta: boolean;
+  created_at: string;
+  last_at: string;
+};
+
+export type MiJdRanked = { key: string; label: string; count: number; to?: string };
+
+export type MiJdUsage = {
+  missingTables: boolean;
+  days: number;
+  activeClients: number;
+  activeClients7: number;
+  opens: number;
+  unitViews: number;
+  whatsapp: number;
+  shares: number;
+  byDay: { date: string; clients: number }[];
+  platforms: { ios: number; android: number; other: number };
+  topUnits: MiJdRanked[];
+  topSearches: MiJdRanked[];
+  topScreens: MiJdRanked[];
+  topClients: MiJdRanked[];
+  savedSearches: MiJdRanked[];
+  savedSearchesTotal: number;
+  errors: MiJdAppError[];
+};
+
+const SCREEN_LABELS: Record<string, string> = {
+  "/": "Inicio",
+  "/auto": "Mi auto",
+  "/catalogo": "Catálogo",
+  "/consultas": "Consultas",
+  "/mas": "Cuenta",
+  "/unidad": "Ficha de una unidad",
+  "/favoritos": "Favoritos",
+  "/busquedas": "Búsquedas guardadas",
+  "/registro": "Cargar en la libreta",
+  "/nueva-consulta": "Nueva consulta",
+  "/consignar": "Consignación",
+  "/recordatorios": "Recordatorios",
+  "/sucursales": "Sucursales",
+  "/reportar": "Reportar un problema",
+};
+
+function isMissingTableError(error: { code?: string; message?: string } | null) {
+  return Boolean(error && (["42P01", "PGRST205", "PGRST200"].includes(error.code ?? "") || /does not exist|Could not find/i.test(error.message ?? "")));
+}
+
+function ranked(counts: Map<string, number>, limit: number, label: (key: string) => string = (k) => k, to?: (key: string) => string): MiJdRanked[] {
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([key, count]) => ({ key, count, label: label(key), to: to?.(key) }));
+}
+
+function bump(map: Map<string, number>, key: string | null | undefined) {
+  if (!key) return;
+  map.set(key, (map.get(key) ?? 0) + 1);
+}
+
+function localDay(iso: string) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Qué usan los clientes en la app en los últimos días (eventos que manda la app, migración 20261210c). */
+export async function getMiJdUsage(days = 30): Promise<MiJdUsage> {
+  const since = new Date(Date.now() - days * 86400000).toISOString();
+  const [events, errors, searches] = await Promise.all([
+    client().from("gestion_jd_app_events").select("client_id,evento,ref,plataforma,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(20000),
+    client().from("gestion_jd_app_errors").select("*").order("last_at", { ascending: false }).limit(50),
+    client().from("gestion_jd_saved_searches").select("texto,marca"),
+  ]);
+  const empty: MiJdUsage = {
+    missingTables: true, days, activeClients: 0, activeClients7: 0, opens: 0, unitViews: 0, whatsapp: 0, shares: 0, byDay: [],
+    platforms: { ios: 0, android: 0, other: 0 }, topUnits: [], topSearches: [], topScreens: [], topClients: [], savedSearches: [], savedSearchesTotal: 0, errors: [],
+  };
+  if (isMissingTableError(events.error)) return empty;
+  if (events.error) throw new Error(events.error.message);
+
+  const rows = (events.data ?? []) as { client_id: string | null; evento: string; ref: string | null; plataforma: string | null; created_at: string }[];
+  const week = Date.now() - 7 * 86400000;
+  const clients = new Set<string>();
+  const clients7 = new Set<string>();
+  const perDay = new Map<string, Set<string>>();
+  const platformOf = new Map<string, string>();
+  const units = new Map<string, number>();
+  const searchCounts = new Map<string, number>();
+  const screens = new Map<string, number>();
+  const perClient = new Map<string, number>();
+  let opens = 0;
+  let unitViews = 0;
+  let whatsapp = 0;
+  let shares = 0;
+
+  for (const row of rows) {
+    if (row.client_id) {
+      clients.add(row.client_id);
+      if (Date.parse(row.created_at) >= week) clients7.add(row.client_id);
+      const day = localDay(row.created_at);
+      if (!perDay.has(day)) perDay.set(day, new Set());
+      perDay.get(day)!.add(row.client_id);
+      if (row.plataforma && !platformOf.has(row.client_id)) platformOf.set(row.client_id, row.plataforma);
+      bump(perClient, row.client_id);
+    }
+    if (row.evento === "abrir") opens += 1;
+    else if (row.evento === "unidad") {
+      unitViews += 1;
+      bump(units, row.ref);
+    } else if (row.evento === "busqueda") bump(searchCounts, row.ref?.trim().toLowerCase());
+    else if (row.evento === "pantalla") bump(screens, row.ref);
+    else if (row.evento === "whatsapp") whatsapp += 1;
+    else if (row.evento === "compartir") shares += 1;
+  }
+
+  const byDay: { date: string; clients: number }[] = [];
+  for (let i = 13; i >= 0; i -= 1) {
+    const date = localDay(new Date(Date.now() - i * 86400000).toISOString());
+    byDay.push({ date, clients: perDay.get(date)?.size ?? 0 });
+  }
+
+  const platforms = { ios: 0, android: 0, other: 0 };
+  for (const p of platformOf.values()) {
+    if (p === "ios") platforms.ios += 1;
+    else if (p === "android") platforms.android += 1;
+    else platforms.other += 1;
+  }
+
+  // Nombres de las unidades y de los clientes más activos.
+  const topUnitIds = ranked(units, 8).map((u) => u.key);
+  const topClientIds = ranked(perClient, 8).map((c) => c.key);
+  const [unitRows, clientRows] = await Promise.all([
+    topUnitIds.length ? client().from("gestion_jd_lista_precios").select("id,brand,unit,year_label").in("id", topUnitIds) : Promise.resolve({ data: [], error: null }),
+    topClientIds.length ? client().from("gestion_jd_clients").select("id,nombre").in("id", topClientIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const unitName = new Map(((unitRows.data ?? []) as { id: string; brand: string; unit: string; year_label: string | null }[]).map((u) => [u.id, [u.brand, u.unit, u.year_label].filter(Boolean).join(" ")]));
+  const clientName = new Map(((clientRows.data ?? []) as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre]));
+
+  const savedCounts = new Map<string, number>();
+  for (const s of (searches.data ?? []) as { texto: string; marca: string }[]) {
+    bump(savedCounts, [s.marca, s.texto].filter(Boolean).join(" ").toLowerCase());
+  }
+
+  return {
+    missingTables: false,
+    days,
+    activeClients: clients.size,
+    activeClients7: clients7.size,
+    opens,
+    unitViews,
+    whatsapp,
+    shares,
+    byDay,
+    platforms,
+    topUnits: ranked(units, 8, (id) => unitName.get(id) ?? "Unidad que ya no está", (id) => `/lista-precios?unidad=${id}`),
+    topSearches: ranked(searchCounts, 10),
+    topScreens: ranked(screens, 8, (path) => SCREEN_LABELS[path] ?? path),
+    topClients: ranked(perClient, 8, (id) => clientName.get(id) ?? "Cliente", (id) => `/ventas/clientes/${id}`),
+    savedSearches: ranked(savedCounts, 10),
+    savedSearchesTotal: (searches.data ?? []).length,
+    errors: isMissingTableError(errors.error) ? [] : ((errors.data ?? []) as MiJdAppError[]),
+  };
+}
+
+export async function setMiJdErrorResolved(id: string, resolved: boolean) {
+  const { error } = await client().from("gestion_jd_app_errors").update({ resuelta: resolved }).eq("id", id);
+  if (error) throw new Error(error.message);
+}

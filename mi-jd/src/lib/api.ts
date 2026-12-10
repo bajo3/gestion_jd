@@ -1,6 +1,6 @@
 import { API_URL } from "./config";
 import { storage } from "./storage";
-import type { CatalogItem, Me } from "./types";
+import type { CatalogItem, Me, SavedSearch } from "./types";
 
 const TOKEN_KEY = "mi-jd-token";
 let token: string | null = null;
@@ -76,4 +76,9 @@ export const api = {
     call(`favoritos?price_list_id=${encodeURIComponent(priceListId)}`, { method: "DELETE" }),
   registerPush: (pushToken: string, platform: string) => call("push", { body: { token: pushToken, platform } }),
   unregisterPush: (pushToken: string) => call(`push?token=${encodeURIComponent(pushToken)}`, { method: "DELETE" }),
+  recoverPassword: (dni: string) => call("recuperar", { body: { dni } }),
+  addSearch: (texto: string, marca: string) => call<{ busqueda: SavedSearch | null; duplicate?: boolean }>("busquedas", { body: { texto, marca } }),
+  removeSearch: (id: string) => call(`busquedas?id=${encodeURIComponent(id)}`, { method: "DELETE" }),
+  reportError: (input: Record<string, unknown>) => call("error", { body: input }),
+  track: (eventos: { e: string; ref?: string | null; t: string }[], plataforma: string) => call("eventos", { body: { eventos, plataforma } }),
 };

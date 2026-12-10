@@ -9,6 +9,8 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = "service";
 process.env.MI_JD_SESSION_SECRET = "secret-de-prueba";
 
 const { default: route } = await import("../api/mi/[action].js");
+const { setTransportForTests } = await import("../api/_mi/mail.js");
+const { priceDropNotices, searchNotices, matchesSearch } = await import("../api/_mi/avisos.js");
 
 let tables;
 const CLIENT = "11111111-1111-1111-1111-111111111111";
@@ -39,6 +41,9 @@ function seed(code = "123456") {
     gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }, { id: "p2", brand: "FIAT", unit: "Cronos", cash_price: 90 }],
     gestion_jd_lista_precios: [{ id: "p1", control_mark: "Disponible" }, { id: "p2", control_mark: "Vendido" }],
     gestion_jd_client_push_tokens: [],
+    gestion_jd_saved_searches: [],
+    gestion_jd_app_errors: [],
+    gestion_jd_app_events: [],
   };
 }
 
@@ -83,7 +88,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.pathname.startsWith("/storage/")) return json([]);
   const table = u.pathname.replace("/rest/v1/", "");
   const rows = tables[table];
-  if (!rows) return json({ message: `no table ${table}` }, 404);
+  if (!rows) return json({ code: "42P01", message: `relation "public.${table}" does not exist` }, 404);
   const params = [...u.searchParams.entries()];
   const method = init.method || "GET";
   if (method === "GET") return json(rows.filter((r) => match(r, params)));
@@ -104,9 +109,9 @@ globalThis.fetch = async (url, init = {}) => {
     if (table === "gestion_jd_client_requests" && globalThis.__sinTipoProblema && input.tipo === "problema") {
       return json({ code: "23514", message: 'new row for relation "gestion_jd_client_requests" violates check constraint "gestion_jd_client_requests_tipo_check"' }, 400);
     }
-    const row = { id: `id-${rows.length + 1}`, estado: "nueva", created_at: new Date().toISOString(), ...input };
-    rows.push(row);
-    return json([row], 201);
+    const created = (Array.isArray(input) ? input : [input]).map((one, i) => ({ id: `id-${rows.length + i + 1}`, estado: "nueva", created_at: new Date().toISOString(), ...one }));
+    rows.push(...created);
+    return json(created, 201);
   }
   return json({}, 405);
 };
@@ -328,4 +333,97 @@ test("la pagina de activacion recibe el link de descarga (solo https)", async ()
   tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "http://inseguro/app.apk" } }];
   const bad = await call("app", { method: "GET" });
   assert.equal(bad.android_url, null);
+});
+
+test("recuperar la contrasena manda un codigo por mail que sirve en activar", async () => {
+  const sent = [];
+  setTransportForTests({ sendMail: async (m) => sent.push(m) });
+  process.env.SMTP_USER = "agencia@example.com";
+  process.env.SMTP_PASS = "app-password";
+  try {
+    // Cuenta sin activar: no se toca el codigo de la agencia.
+    const before = tables.gestion_jd_client_accounts[0].activation_code_hash;
+    await call("recuperar", { body: { dni: "30123456" } });
+    assert.equal(tables.gestion_jd_client_accounts[0].activation_code_hash, before);
+    assert.equal(sent.length, 0);
+
+    await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+    tables.gestion_jd_clients[0].email = "juan@example.com";
+    const unknown = await call("recuperar", { body: { dni: "11111111" } });
+    assert.equal(unknown.status, 200); // mismo resultado aunque el DNI no exista
+    const r = await call("recuperar", { body: { dni: "30.123.456" } });
+    assert.equal(r.status, 200);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, "juan@example.com");
+    const code = sent[0].subject.match(/(\d{6})/)[1];
+    // Pedirlo de nuevo enseguida no manda otro.
+    await call("recuperar", { body: { dni: "30123456" } });
+    assert.equal(sent.length, 1);
+    const ok = await call("activar", { body: { dni: "30123456", code, password: "nueva123" } });
+    assert.equal(ok.status, 200);
+    const login = await call("login", { body: { dni: "30123456", password: "nueva123" } });
+    assert.equal(login.status, 200);
+  } finally {
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+  }
+  const off = await call("recuperar", { body: { dni: "30123456" } });
+  assert.equal(off.status, 503);
+});
+
+test("las fallas de la app se agrupan y no rompen si falta la tabla", async () => {
+  const e = { mensaje: "TypeError: x is undefined", detalle: "TypeError: x is undefined\n at Catalogo (catalogo.js:10)", version_app: "0.2.0", plataforma: "android" };
+  assert.equal((await call("error", { body: e })).status, 200);
+  assert.equal((await call("error", { body: e })).status, 200);
+  assert.equal(tables.gestion_jd_app_errors.length, 1);
+  assert.equal(tables.gestion_jd_app_errors[0].veces, 2);
+  delete tables.gestion_jd_app_errors;
+  assert.equal((await call("error", { body: e })).status, 200);
+});
+
+test("eventos de uso: solo los conocidos y con la sesion", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const r = await call("eventos", { token, body: { plataforma: "ios", eventos: [{ e: "unidad", ref: "p1" }, { e: "hackear" }, { e: "busqueda", ref: "hilux" }] } });
+  assert.equal(r.saved, 2);
+  assert.deepEqual(tables.gestion_jd_app_events.map((x) => x.evento), ["unidad", "busqueda"]);
+  assert.equal(tables.gestion_jd_app_events[0].client_id, CLIENT);
+  assert.equal((await call("eventos", { body: { eventos: [{ e: "abrir" }] } })).status, 401);
+});
+
+test("busquedas guardadas: alta, duplicado, me y baja", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const a = await call("busquedas", { token, body: { texto: " Hilux  SRV ", marca: "TOYOTA" } });
+  assert.equal(a.status, 200);
+  assert.equal(a.busqueda.texto, "Hilux SRV");
+  const dup = await call("busquedas", { token, body: { texto: "hilux srv", marca: "TOYOTA" } });
+  assert.equal(dup.duplicate, true);
+  const me = await call("me", { method: "GET", token });
+  assert.equal(me.busquedas.length, 1);
+  await call("busquedas", { method: "DELETE", token, query: { id: a.busqueda.id } });
+  assert.equal(tables.gestion_jd_saved_searches.length, 0);
+});
+
+test("avisos: baja de precio de favoritos y unidades nuevas para busquedas", () => {
+  const items = [
+    { id: "p1", brand: "TOYOTA", unit: "Hilux", version: "SRV 4x4", year_label: "2022", cash_price: 30000, currency: "USD", created_at: "2026-12-10T12:00:00Z" },
+    { id: "p2", brand: "FIAT", unit: "Cronos", cash_price: 15000, currency: "USD", created_at: "2026-12-01T12:00:00Z" },
+  ];
+  const { notices, updates } = priceDropNotices([
+    { client_id: "c1", price_list_id: "p1", precio_al_guardar: 32000, precio_avisado: null },
+    { client_id: "c2", price_list_id: "p2", precio_al_guardar: 15000, precio_avisado: null },
+    { client_id: "c3", price_list_id: "p2", precio_al_guardar: 16000, precio_avisado: 14000 },
+  ], items);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].clientId, "c1");
+  assert.match(notices[0].body, /US\$ 30\.000 \(antes US\$ 32\.000\)/);
+  assert.deepEqual(updates.map((u) => [u.client_id, u.precio_avisado]), [["c1", 30000], ["c3", 15000]]);
+
+  assert.equal(matchesSearch(items[0], { texto: "hilux srv", marca: "" }), true);
+  assert.equal(matchesSearch(items[0], { texto: "hilux", marca: "FIAT" }), false);
+  const found = searchNotices([
+    { id: "s1", client_id: "c1", texto: "hilux", marca: "", avisado_hasta: "2026-12-09T00:00:00Z" },
+    { id: "s2", client_id: "c2", texto: "cronos", marca: "", avisado_hasta: "2026-12-09T00:00:00Z" },
+  ], items);
+  assert.equal(found.length, 1);
+  assert.deepEqual(found[0].data, { unit: "p1" });
 });

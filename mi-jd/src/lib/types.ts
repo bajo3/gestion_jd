@@ -77,6 +77,9 @@ export type ClientRequest = {
 
 export type Favorite = { price_list_id: string; precio_al_guardar: number | null; created_at: string };
 
+/** "Avisame cuando entre una Hilux". */
+export type SavedSearch = { id: string; texto: string; marca: string; avisos: number; created_at: string };
+
 export type Sucursal = { nombre: string; direccion: string; mapa?: string; horarios: string[]; telefonos: string[] };
 
 /** Lo que la agencia edita en el CRM (MI-JD > Configuración). */
@@ -96,6 +99,8 @@ export type Me = {
   vehicles: Vehicle[];
   requests: ClientRequest[];
   favorites: Favorite[];
+  /** Falta si la API es anterior a las búsquedas guardadas. */
+  busquedas?: SavedSearch[];
   /** Falta si la API es anterior a la configuracion desde el CRM. */
   config?: AgencyConfig;
 };

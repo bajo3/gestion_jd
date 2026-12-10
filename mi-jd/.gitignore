@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firebase (se carga en EAS como GOOGLE_SERVICES_JSON)
+google-services.json
+*firebase-adminsdk*.json
