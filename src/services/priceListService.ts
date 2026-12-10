@@ -3,12 +3,15 @@ import {
   isSheetRowEmpty,
   normalizeSheetValues,
   priceListItemToInput,
+  priceStatusFromText,
+  priceStatusToSheetText,
   priceListItemToSheetValues,
   sheetValuesSignature,
   sheetValuesToPriceListInput,
 } from "@/lib/priceList";
 import { readStorage, writeStorage } from "@/lib/storage";
 import { generateId } from "@/lib/utils";
+import { ARCHIVED_SNAPSHOT, canAutoClean, findOnlyMatch } from "@/lib/priceListCleanup";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
 import { syncToSheet } from "@/services/sheetsSyncService";
 import { emptyPriceListItem, type PriceCurrency, type PriceListItem, type PriceListItemInput } from "@/types/priceList";
@@ -182,6 +185,9 @@ async function markSheetSynced(item: PriceListItem, sheetRow: number | null, sna
 
 /** Empuja el vehiculo a la planilla: reescribe su fila o la crea si no tiene. */
 async function pushItemToSheet(item: PriceListItem) {
+  // Archivado porque ya no esta en la planilla: editarlo no lo vuelve a agregar alla.
+  if (!item.sheetRow && item.sheetSnapshot === ARCHIVED_SNAPSHOT) return { sheet: null, item };
+
   const values = priceListItemToSheetValues(item);
   const sheet = item.sheetRow
     ? await syncToSheet({ action: "update", sheetRow: item.sheetRow, values })
@@ -305,10 +311,16 @@ export type SheetPullResult = {
   /** Vehiculos que la planilla tiene bajo otra marca: se movieron a la que dice la planilla. */
   rebranded: PriceListItem[];
   /**
-   * Vehiculos de la app cuya fila en la planilla ahora esta vacia o es un titulo de marca:
-   * se borraron o se movieron alla. Suelen ser duplicados de una fila que ya se importo de nuevo.
+   * Vehiculos de la app cuya fila en la planilla ahora esta vacia o es un titulo de marca y que
+   * NO se limpiaron solos (demasiados de golpe, o fallo la base): los resuelve el usuario.
    */
   orphans: PriceListItem[];
+  /** Filas que se movieron en la planilla: el registro de siempre paso a la fila nueva. */
+  reattached: PriceListItem[];
+  /** Copias viejas de autos que siguen en la planilla: se fundieron en el registro vigente y se borraron. */
+  removedCopies: { copy: PriceListItem; into: PriceListItem }[];
+  /** Autos que ya no estan en la planilla: quedaron archivados como vendidos, no se borraron. */
+  archived: PriceListItem[];
   /** Filas pintadas de amarillo en la planilla (ventas cerradas, o lo que se pinte a mano). */
   highlightedRows: number[];
   /** Filas nuevas de la planilla, dadas de alta como vehiculos. */
@@ -319,7 +331,17 @@ export type SheetPullResult = {
   error?: string;
 };
 
-const EMPTY_PULL: SheetPullResult = { imported: [], rebranded: [], orphans: [], highlightedRows: [], created: [], conflicts: [] };
+export const EMPTY_SHEET_PULL: SheetPullResult = {
+  imported: [],
+  rebranded: [],
+  orphans: [],
+  reattached: [],
+  removedCopies: [],
+  archived: [],
+  highlightedRows: [],
+  created: [],
+  conflicts: [],
+};
 
 /** Guarda en Supabase una fila importada de la planilla, sin volver a escribirla ahi. */
 async function applySheetImport(item: PriceListItem, input: PriceListItemInput, signature: string) {
@@ -383,7 +405,7 @@ function brandForRow(rows: string[][], rowIndex: number) {
 export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPullResult> {
   const sheet = await syncToSheet({ action: "read" });
   if (!sheet.ok) {
-    return { ...EMPTY_PULL, skipped: sheet.skipped, error: sheet.error };
+    return { ...EMPTY_SHEET_PULL, skipped: sheet.skipped, error: sheet.error };
   }
 
   const rows = sheet.rows ?? [];
@@ -394,12 +416,23 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
   // entera se duplicaria. Pasa si falta correr la migracion de sheet_row.
   if (items.length && bySheetRow.size === 0) {
     return {
-      ...EMPTY_PULL,
+      ...EMPTY_SHEET_PULL,
       error: "Ningun vehiculo tiene asignada su fila de la planilla. Falta correr la migracion sheet_row.",
     };
   }
 
-  const result: SheetPullResult = { imported: [], rebranded: [], orphans: [], highlightedRows: sheet.highlightedRows ?? [], created: [], conflicts: [] };
+  const result: SheetPullResult = { ...EMPTY_SHEET_PULL, highlightedRows: sheet.highlightedRows ?? [] };
+
+  // Registros cuya fila quedo vacia o es un titulo de marca: se movieron o se borraron alla.
+  // Una planilla sin filas no es "todo borrado": es una lectura rara, no se toca nada.
+  const rowIsGone = (item: PriceListItem) => {
+    const values = rows[(item.sheetRow ?? 0) - 1] ?? [];
+    return isSheetRowEmpty(values) || isSheetBrandHeader(values);
+  };
+  const linked = items.filter((item) => item.sheetRow);
+  const goneIds = new Set(rows.length ? linked.filter(rowIsGone).map((item) => item.id) : []);
+  let pending = linked.filter((item) => goneIds.has(item.id));
+  const autoClean = canAutoClean(pending.length, linked.length);
 
   for (const [index, values] of rows.entries()) {
     const sheetRow = index + 1;
@@ -433,6 +466,25 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
         sheetRow,
         sortOrder: sheetRow * 10,
       });
+
+      // Si es un auto cuya fila vieja quedo vacia, se cortó y pegó: se muda el registro de
+      // siempre (con sus fotos, favoritos y solicitudes) en vez de crear una copia.
+      const moved = autoClean ? findOnlyMatch(input, pending) : null;
+      if (moved) {
+        const movedInput = sheetValuesToPriceListInput(values, {
+          ...priceListItemToInput(moved),
+          brand,
+          sheetRow,
+          sortOrder: sheetRow * 10,
+        });
+        const movedSignature = sheetValuesSignature(normalizeSheetValues(values, movedInput));
+        const reattached = await applySheetImport(moved, movedInput, movedSignature);
+        if (reattached) {
+          result.reattached.push(reattached);
+          pending = pending.filter((entry) => entry.id !== moved.id);
+          continue;
+        }
+      }
 
       const created = await insertImportedItem(input, signature);
       if (created) result.created.push(created);
@@ -478,16 +530,50 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
     await pushItemToSheet(item);
   }
 
-  // Una planilla sin filas no es "todo borrado": es una lectura rara, no se saca nada.
-  if (rows.length) {
-    result.orphans = items.filter((item) => {
-      if (!item.sheetRow) return false;
-      const values = rows[item.sheetRow - 1] ?? [];
-      return isSheetRowEmpty(values) || isSheetBrandHeader(values);
-    });
+  if (!pending.length) return result;
+  if (!autoClean) {
+    result.orphans = pending;
+    return result;
   }
 
+  // Lo que sigue en la planilla, para reconocer las copias viejas.
+  const live = [
+    ...linked.filter((item) => !goneIds.has(item.id)),
+    ...result.reattached,
+    ...result.created,
+  ];
+
+  const cleaned = await cleanUpOrphans(pending, live);
+  result.removedCopies = cleaned.removedCopies;
+  result.archived = cleaned.archived;
+  result.orphans = cleaned.failed;
   return result;
+}
+
+/**
+ * Registros cuya fila de la planilla quedo vacia: si el auto sigue en otra fila (live) la copia se
+ * funde en el vigente y se borra; si no, se archiva como vendido. Lo que falla queda en failed.
+ */
+export async function cleanUpOrphans(orphans: PriceListItem[], live: PriceListItem[]) {
+  const removedCopies: { copy: PriceListItem; into: PriceListItem }[] = [];
+  const archived: PriceListItem[] = [];
+  const failed: PriceListItem[] = [];
+
+  for (const orphan of orphans) {
+    const twin = findOnlyMatch(orphan, live);
+    if (twin) {
+      const into = await mergeCopyInto(orphan, twin);
+      if (into) removedCopies.push({ copy: orphan, into });
+      else failed.push(orphan);
+      continue;
+    }
+
+    const done = await archiveItem(orphan);
+    if (done) archived.push(done);
+    else failed.push(orphan);
+  }
+
+  return { removedCopies, archived, failed };
 }
 
 /**
@@ -499,25 +585,85 @@ export async function setItemHighlight(item: PriceListItem, on: boolean) {
   return syncToSheet({ action: "highlight", sheetRow: item.sheetRow, on });
 }
 
+/** Errores de PostgREST/Postgres que significan "esa tabla todavia no existe" (falta la migracion). */
+function isMissingTable(error: { code?: string } | null) {
+  return Boolean(error && ["42P01", "PGRST205", "PGRST200"].includes(error.code ?? ""));
+}
+
 /**
- * Saca de la app vehiculos que ya no estan en la planilla. No toca la planilla:
- * su fila esta vacia o es un titulo de marca, y limpiarla borraria ese titulo.
+ * Funde una copia vieja en el registro que sigue en la planilla y la borra: las solicitudes y
+ * favoritos de Mi JD pasan al vigente, y si el vigente no tiene fotos se queda con las de la copia.
+ * Si algo falla no borra nada.
  */
-export async function removeItemsFromApp(ids: string[]) {
-  if (!ids.length) return { persisted: true };
+async function mergeCopyInto(copy: PriceListItem, keep: PriceListItem) {
+  if (!isSupabaseConfigured || !supabase) return null;
 
-  let persisted = false;
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { error } = await supabase.from(PRICE_LIST_TABLE).delete().in("id", ids).eq("app_source", APP_SOURCE);
-      persisted = !error;
-    } catch {
-      persisted = false;
+  try {
+    let into = keep;
+    if (!keep.photos.length && copy.photos.length) {
+      const { data, error } = await supabase
+        .from(PRICE_LIST_TABLE)
+        .update({ photos: copy.photos, photo_url: copy.photos[0] })
+        .eq("id", keep.id)
+        .eq("app_source", APP_SOURCE)
+        .select("*")
+        .single();
+      if (error || !data) return null;
+      into = mapDbItem(data as DbPriceListItem);
     }
-  }
 
-  if (persisted) saveLocalItems(readLocalItems().filter((item) => !ids.includes(item.id)));
-  return { persisted };
+    const requests = await supabase
+      .from("gestion_jd_client_requests")
+      .update({ price_list_id: keep.id })
+      .eq("price_list_id", copy.id);
+    if (requests.error && !isMissingTable(requests.error)) return null;
+
+    // Un cliente que ya tenia de favorito al vigente no puede tener dos veces el mismo: ese
+    // favorito de la copia se va con ella (on delete cascade).
+    const keepFavs = await supabase.from("gestion_jd_favorites").select("client_id").eq("price_list_id", keep.id);
+    if (keepFavs.error && !isMissingTable(keepFavs.error)) return null;
+    if (!keepFavs.error) {
+      const already = (keepFavs.data ?? []).map((row: { client_id: string }) => row.client_id);
+      let favs = supabase.from("gestion_jd_favorites").update({ price_list_id: keep.id }).eq("price_list_id", copy.id);
+      if (already.length) favs = favs.not("client_id", "in", `(${already.join(",")})`);
+      const moved = await favs;
+      if (moved.error) return null;
+    }
+
+    const { error } = await supabase.from(PRICE_LIST_TABLE).delete().eq("id", copy.id).eq("app_source", APP_SOURCE);
+    if (error) return null;
+
+    saveLocalItems(readLocalItems().filter((item) => item.id !== copy.id).map((item) => (item.id === into.id ? into : item)));
+    return into;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Un auto que ya no esta en la planilla (vendido o borrado alla) queda archivado: vendido, fuera
+ * del catalogo de Mi JD y sin fila. Se conserva con su historial, fotos y referencias.
+ */
+async function archiveItem(item: PriceListItem) {
+  if (!isSupabaseConfigured || !supabase) return null;
+
+  try {
+    const controlMark = priceStatusFromText(item.controlMark) === "vendido" ? item.controlMark : priceStatusToSheetText("vendido");
+    const { data, error } = await supabase
+      .from(PRICE_LIST_TABLE)
+      .update({ sheet_row: null, sheet_snapshot: ARCHIVED_SNAPSHOT, is_public: false, control_mark: controlMark })
+      .eq("id", item.id)
+      .eq("app_source", APP_SOURCE)
+      .select("*")
+      .single();
+
+    if (error || !data) return null;
+    const archived = mapDbItem(data as DbPriceListItem);
+    saveLocalItems(readLocalItems().map((entry) => (entry.id === archived.id ? archived : entry)));
+    return archived;
+  } catch {
+    return null;
+  }
 }
 
 /** Alta de un vehiculo que aparecio a mano en la planilla. */

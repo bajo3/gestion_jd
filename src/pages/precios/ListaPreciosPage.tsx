@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { findOnlyMatch } from "@/lib/priceListCleanup";
 import { cn } from "@/lib/utils";
 import {
   groupByBrand,
@@ -19,13 +20,15 @@ import {
   deletePriceListItem,
   listPriceListItems,
   pullSheetChanges,
-  removeItemsFromApp,
+  cleanUpOrphans,
+  EMPTY_SHEET_PULL,
   setItemHighlight,
   resolveConflictWithSheet,
   resolveConflictWithWeb,
   sortPriceListItems,
   updatePriceListItem,
   type SheetConflict,
+  type SheetPullResult,
 } from "@/services/priceListService";
 import { generateListaPreciosPdf } from "@/pdf/listaPreciosPdf";
 import type { SheetSyncResult } from "@/services/sheetsSyncService";
@@ -43,12 +46,34 @@ function buildNewItem(brand: string): PriceListItem {
   return { ...emptyPriceListItem(brand), controlMark: "Disponible", id: NEW_ITEM_ID, photos: [], sheetSnapshot: "", createdAt: "", updatedAt: "" };
 }
 
-function describePull(imported: number, created: number, rebranded: number) {
+function describePull(pull: SheetPullResult) {
   const parts = [];
+  const rebranded = pull.rebranded.length;
+  const imported = pull.imported.length;
+  const created = pull.created.length;
+  const moved = pull.reattached.length;
   if (rebranded) parts.push(`${rebranded} ${rebranded === 1 ? "marca corregida" : "marcas corregidas"}`);
   if (imported) parts.push(`${imported} ${imported === 1 ? "cambio" : "cambios"}`);
+  if (moved) parts.push(`${moved} ${moved === 1 ? "auto cambiado de fila" : "autos cambiados de fila"}`);
   if (created) parts.push(`${created} ${created === 1 ? "vehiculo nuevo" : "vehiculos nuevos"}`);
-  return `Se importo de la planilla: ${parts.join(" y ")}.`;
+
+  const cleaned = [];
+  const copies = pull.removedCopies.length;
+  const archived = pull.archived.length;
+  if (copies) cleaned.push(`se ${copies === 1 ? "saco 1 copia repetida" : `sacaron ${copies} copias repetidas`}`);
+  if (archived) {
+    cleaned.push(
+      `${archived === 1 ? "1 auto que ya no esta" : `${archived} autos que ya no estan`} en la planilla ${archived === 1 ? "quedo archivado" : "quedaron archivados"} como vendido`,
+    );
+  }
+
+  const sentences = [];
+  if (parts.length) sentences.push(`Se importo de la planilla: ${parts.join(" y ")}.`);
+  if (cleaned.length) {
+    const text = cleaned.join(" y ");
+    sentences.push(`${text.charAt(0).toUpperCase()}${text.slice(1)}.`);
+  }
+  return sentences.join(" ");
 }
 
 /**
@@ -82,7 +107,7 @@ export function ListaPreciosPage() {
   const [highlightedRows, setHighlightedRows] = useState<Set<number>>(new Set());
   const [sheetConnected, setSheetConnected] = useState(false);
   const [onlyHighlighted, setOnlyHighlighted] = useState(false);
-  const [confirmOrphans, setConfirmOrphans] = useState<"copies" | "all" | null>(null);
+  const [confirmOrphans, setConfirmOrphans] = useState(false);
 
   // Mientras no se resuelvan, los que ya no estan en la planilla no cuentan ni se imprimen.
   const items = useMemo(() => {
@@ -111,15 +136,32 @@ export function ListaPreciosPage() {
       const pull = await pullSheetChanges(data);
       if (!active || pull.skipped) return;
 
-      if (pull.imported.length || pull.created.length || pull.rebranded.length) {
-        const changed = new Map([...pull.rebranded, ...pull.imported, ...pull.created].map((item) => [item.id, item]));
+      const touched =
+        pull.imported.length +
+        pull.created.length +
+        pull.rebranded.length +
+        pull.reattached.length +
+        pull.removedCopies.length +
+        pull.archived.length;
+      if (touched) {
+        const changed = new Map(
+          [
+            ...pull.rebranded,
+            ...pull.imported,
+            ...pull.reattached,
+            ...pull.archived,
+            ...pull.removedCopies.map((entry) => entry.into),
+            ...pull.created,
+          ].map((item) => [item.id, item]),
+        );
+        const removed = new Set(pull.removedCopies.map((entry) => entry.copy.id));
         setItems((current) =>
           sortPriceListItems([
-            ...current.map((item) => changed.get(item.id) ?? item),
+            ...current.filter((item) => !removed.has(item.id)).map((item) => changed.get(item.id) ?? item),
             ...pull.created.filter((item) => !current.some((entry) => entry.id === item.id)),
           ]),
         );
-        flash(describePull(pull.imported.length, pull.created.length, pull.rebranded.length), 6000);
+        flash(describePull(pull), 8000);
       } else if (pull.error) {
         flash(`No se pudo leer la planilla: ${pull.error}`, 6000);
       }
@@ -227,21 +269,15 @@ export function ListaPreciosPage() {
 
   // Una "copia vieja" es un registro que apuntaba a una fila que se movio: el mismo auto ya figura
   // (con sus datos al dia) en otra fila. Los demas ya no estan en la planilla: vendidos o borrados alla.
+  // Mismo criterio que la limpieza automatica (src/lib/priceListCleanup.ts).
+  const liveItems = useMemo(() => items.filter((item) => item.sheetRow), [items]);
   const { oldCopies, goneItems } = useMemo(() => {
-    const norm = (value: string) => normalizeSearchTerm(value ?? "");
-    // Mismo auto = misma marca, unidad y version (una version vacia vale para cualquiera).
-    const hasTwin = (orphan: PriceListItem) =>
-      items.some(
-        (item) =>
-          norm(item.brand) === norm(orphan.brand) &&
-          norm(item.unit) === norm(orphan.unit) &&
-          (!norm(item.version) || !norm(orphan.version) || norm(item.version) === norm(orphan.version)),
-      );
+    const hasTwin = (orphan: PriceListItem) => Boolean(findOnlyMatch(orphan, liveItems));
     return {
       oldCopies: orphans.filter(hasTwin),
       goneItems: orphans.filter((orphan) => !hasTwin(orphan)),
     };
-  }, [items, orphans]);
+  }, [liveItems, orphans]);
 
   const highlightedCount = useMemo(
     () => items.filter((item) => item.sheetRow && highlightedRows.has(item.sheetRow)).length,
@@ -265,23 +301,26 @@ export function ListaPreciosPage() {
     flash(on ? "Fila pintada de amarillo en la planilla." : "Se quito el amarillo de la fila.");
   };
 
-  const removeOrphans = async (scope: "copies" | "all") => {
-    if (confirmOrphans !== scope) {
-      setConfirmOrphans(scope);
+  const cleanOrphans = async () => {
+    if (!confirmOrphans) {
+      setConfirmOrphans(true);
       return;
     }
 
-    const targets = scope === "copies" ? oldCopies : orphans;
-    const ids = targets.map((item) => item.id);
-    const { persisted } = await removeItemsFromApp(ids);
-    setConfirmOrphans(null);
-    if (!persisted) {
-      flash("No se pudieron sacar: sin conexion con la base.", 6000);
+    const { removedCopies, archived, failed } = await cleanUpOrphans(orphans, liveItems);
+    setConfirmOrphans(false);
+    const removed = new Set(removedCopies.map((entry) => entry.copy.id));
+    const changed = new Map([...archived, ...removedCopies.map((entry) => entry.into)].map((item) => [item.id, item]));
+    setItems((current) => current.filter((item) => !removed.has(item.id)).map((item) => changed.get(item.id) ?? item));
+    setOrphans(failed);
+    if (failed.length) {
+      flash(`No se pudieron limpiar ${failed.length}: sin conexion con la base.`, 6000);
       return;
     }
-    setItems((current) => current.filter((item) => !ids.includes(item.id)));
-    setOrphans((current) => current.filter((item) => !ids.includes(item.id)));
-    flash(`Se sacaron ${ids.length} ${ids.length === 1 ? "registro viejo" : "registros viejos"}.`, 6000);
+    flash(
+      describePull({ ...EMPTY_SHEET_PULL, removedCopies, archived }) || "Lista limpia.",
+      8000,
+    );
   };
 
   const describeItems = (list: PriceListItem[]) =>
@@ -434,7 +473,8 @@ export function ListaPreciosPage() {
                 {orphans.length} {orphans.length === 1 ? "registro viejo" : "registros viejos"} en la app
               </p>
               <p className="text-amber-900">
-                Su fila en la planilla quedo vacia. Los escondi de la lista y de la impresion, pero siguen guardados hasta que los saques.
+                Su fila en la planilla quedo vacia. Normalmente se limpian solos, pero esta vez eran demasiados de golpe (o fallo la conexion)
+                y prefiero que lo confirmes. Los escondi de la lista y de la impresion hasta que los saques.
               </p>
               {oldCopies.length ? (
                 <div>
@@ -442,7 +482,7 @@ export function ListaPreciosPage() {
                     {oldCopies.length} {oldCopies.length === 1 ? "es una copia" : "son copias"} de autos que siguen en la planilla
                   </p>
                   <p className="text-xs text-amber-800">
-                    El auto sigue en la lista con sus datos al dia; solo se saca la copia vieja. {describeItems(oldCopies)}
+                    El auto sigue en la lista con sus datos al dia; la copia vieja se saca y sus fotos, favoritos y consultas pasan al vigente. {describeItems(oldCopies)}
                   </p>
                 </div>
               ) : null}
@@ -452,31 +492,18 @@ export function ListaPreciosPage() {
                     {goneItems.length} {goneItems.length === 1 ? "auto ya no esta" : "autos ya no estan"} en la planilla
                   </p>
                   <p className="text-xs text-amber-800">
-                    Se vendieron o se borraron alla. {describeItems(goneItems)}
+                    Se vendieron o se borraron alla: quedan archivados como vendidos, no se borran. {describeItems(goneItems)}
                   </p>
                 </div>
               ) : null}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            {oldCopies.length ? (
-              <Button
-                variant={confirmOrphans === "copies" ? "destructive" : "default"}
-                onClick={() => void removeOrphans("copies")}
-              >
-                {confirmOrphans === "copies" ? `Confirmar: sacar ${oldCopies.length} copias` : `Sacar solo las copias (${oldCopies.length})`}
-              </Button>
-            ) : null}
-            {goneItems.length ? (
-              <Button
-                variant={confirmOrphans === "all" ? "destructive" : "outline"}
-                onClick={() => void removeOrphans("all")}
-              >
-                {confirmOrphans === "all" ? `Confirmar: sacar ${orphans.length}` : `Sacar todos (${orphans.length})`}
-              </Button>
-            ) : null}
+            <Button variant={confirmOrphans ? "destructive" : "default"} onClick={() => void cleanOrphans()}>
+              {confirmOrphans ? `Confirmar: limpiar ${orphans.length}` : `Limpiar ahora (${orphans.length})`}
+            </Button>
             {confirmOrphans ? (
-              <Button variant="ghost" onClick={() => setConfirmOrphans(null)}>
+              <Button variant="ghost" onClick={() => setConfirmOrphans(false)}>
                 Cancelar
               </Button>
             ) : null}
