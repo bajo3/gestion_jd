@@ -10,6 +10,7 @@ import { listVehicles } from "@/services/vehiclesService";
 import { commercialAlertTypeLabel, type CommercialAlert } from "@/types/commercialAlerts";
 import type { Client } from "@/types/clients";
 import type { PriceListItem } from "@/types/priceList";
+import { localIsoDate } from "@/lib/utils";
 
 /**
  * "Que hago hoy": junta en una sola lista, ya ordenada, lo que hoy esta repartido entre
@@ -48,7 +49,7 @@ const QUOTE_MAX_DAYS = 45;
 const BIRTHDAY_WINDOW_DAYS = 2;
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return localIsoDate();
 }
 
 function daysSince(value: string) {

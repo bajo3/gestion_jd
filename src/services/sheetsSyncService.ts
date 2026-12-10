@@ -1,3 +1,5 @@
+import { crmAuthHeaders } from "@/lib/auth";
+
 const SHEETS_SYNC_URL = "/api/sheets-sync";
 
 export type SheetSyncAction = "read" | "update" | "append" | "clear" | "highlight";
@@ -31,7 +33,7 @@ export async function syncToSheet(payload: SheetSyncPayload): Promise<SheetSyncR
   try {
     const response = await fetch(SHEETS_SYNC_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...crmAuthHeaders() },
       body: JSON.stringify(payload),
     });
 

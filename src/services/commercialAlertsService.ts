@@ -1,5 +1,5 @@
 import { readStorage, writeStorage } from "@/lib/storage";
-import { generateId } from "@/lib/utils";
+import { generateId, localIsoDate } from "@/lib/utils";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
 import type { CommercialAlert, CommercialAlertStatus, CommercialAlertType } from "@/types/commercialAlerts";
 import type { Vehicle } from "@/types/vehicles";
@@ -79,7 +79,7 @@ function saveLocalAlerts(alerts: CommercialAlert[]) {
 }
 
 function toDateOnly(date: Date) {
-  return date.toISOString().slice(0, 10);
+  return localIsoDate(date);
 }
 
 function addDays(dateValue: string, days: number) {

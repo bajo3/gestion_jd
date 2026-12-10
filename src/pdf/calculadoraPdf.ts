@@ -1,5 +1,5 @@
 import type { Installment } from "@/lib/installments";
-import { formatCurrency } from "@/lib/utils";
+import { formatCurrency, localIsoDate } from "@/lib/utils";
 import { createPdf, drawPdfLogo, loadImageDataUrl, savePdf } from "./common";
 
 const NAVY: [number, number, number] = [18, 35, 64];
@@ -132,5 +132,5 @@ export async function generateCalculadoraPdf(data: CalculadoraPdfData) {
   doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(...MUTED);
   doc.text("Valores estimados, sujetos a confirmacion de la financiera.", MARGIN, pageHeight - 8);
 
-  return savePdf(doc, `operacion_0km_${new Date().toISOString().slice(0, 10)}.pdf`);
+  return savePdf(doc, `operacion_0km_${localIsoDate()}.pdf`);
 }

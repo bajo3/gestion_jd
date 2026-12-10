@@ -12,16 +12,21 @@ export function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const from = (location.state as { from?: { pathname: string } } | null)?.from?.pathname || "/";
 
-  const onSubmit = (event: React.FormEvent) => {
+  const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (login(username, password)) {
+    setLoading(true);
+    setError("");
+    const result = await login(username, password);
+    setLoading(false);
+    if (result.ok) {
       navigate(from, { replace: true });
       return;
     }
-    setError("Usuario o contraseña incorrectos.");
+    setError(result.error || "Usuario o contraseña incorrectos.");
   };
 
   return (
@@ -56,12 +61,9 @@ export function LoginPage() {
                 Acceso
               </p>
               <h2 className="text-3xl font-bold text-slate-950">Iniciar sesion</h2>
-              <p className="text-sm text-slate-500">
-                Credenciales actuales: usuario <strong>admin</strong>, clave <strong>2025</strong>.
-              </p>
             </div>
 
-            <form className="space-y-4" onSubmit={onSubmit}>
+            <form className="space-y-4" onSubmit={(event) => void onSubmit(event)}>
               <label className="grid gap-2 text-sm font-medium text-slate-700">
                 Usuario
                 <Input value={username} onChange={(event) => setUsername(event.target.value)} />
@@ -77,9 +79,9 @@ export function LoginPage() {
 
               {error ? <p className="text-sm font-medium text-red-600">{error}</p> : null}
 
-              <Button type="submit" className="w-full bg-black text-white hover:bg-black/90">
+              <Button type="submit" disabled={loading} className="w-full bg-black text-white hover:bg-black/90">
                 <LockKeyhole className="mr-2 h-4 w-4" />
-                Entrar
+                {loading ? "Entrando…" : "Entrar"}
               </Button>
             </form>
           </CardContent>

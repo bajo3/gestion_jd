@@ -3,6 +3,7 @@ import { normalizePlate } from "@/services/documentsService";
 import { listVehicles } from "@/services/vehiclesService";
 import type { DateroFormValues } from "@/types/forms";
 import type { Vehicle } from "@/types/vehicles";
+import { crmAuthHeaders } from "@/lib/auth";
 
 /** Lo que devuelve /api/datero-ai, ya limpio. */
 type AiOperation = {
@@ -101,7 +102,7 @@ export async function completeDateroWithAi(values: DateroFormValues, vehicle?: V
   try {
     const response = await fetch("/api/datero-ai", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...crmAuthHeaders() },
       body: JSON.stringify({
         fechaOperacion: values.fechaOperacion,
         detalles: values.detalles,

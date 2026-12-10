@@ -5,6 +5,8 @@ import { listVehicles } from "@/services/vehiclesService";
 import { listRecentDocuments, normalizePlate, searchDocuments } from "@/services/documentsService";
 import { isPostSaleAlertType } from "@/types/commercialAlerts";
 import type { Vehicle } from "@/types/vehicles";
+import { localIsoDate } from "@/lib/utils";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type WorkspaceAssistantAction = {
   ok: boolean;
@@ -99,7 +101,7 @@ function localWorkspaceAnswer(message: string, context: Awaited<ReturnType<typeo
       path: documentRoutes[requestedDocument],
       title: `Abrir ${documentLabels[requestedDocument]}`,
       values: {
-        fecha: new Date().toISOString().slice(0, 10),
+        fecha: localIsoDate(),
       },
       missing: ["datos de la operacion"],
     };
@@ -352,7 +354,7 @@ async function buildWorkspaceContext() {
   const leadSummary = summarizeLeads(leads);
 
   return {
-    currentDate: new Date().toISOString().slice(0, 10),
+    currentDate: localIsoDate(),
     vehicles: summarizeVehicles(vehicles),
     leads: {
       ...leadSummary,
@@ -401,6 +403,7 @@ export async function askWorkspaceAssistant(message: string): Promise<WorkspaceA
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...crmAuthHeaders(),
       },
       body: JSON.stringify({
         message,

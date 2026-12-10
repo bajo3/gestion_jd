@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { formatCurrency, formatDate, formatDateTime, localIsoDate } from "@/lib/utils";
 import { listFinalizedSales } from "@/services/clientsService";
 import { listCommercialAlerts } from "@/services/commercialAlertsService";
 import { listRecentVehicleEvents } from "@/services/vehicleEventsService";
@@ -24,7 +24,7 @@ function isActive(alert: CommercialAlert) {
 }
 
 function isDue(alert: CommercialAlert) {
-  return alert.alertDate <= new Date().toISOString().slice(0, 10);
+  return alert.alertDate <= localIsoDate();
 }
 
 function isThisMonth(value?: string | null) {

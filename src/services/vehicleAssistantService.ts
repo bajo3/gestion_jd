@@ -1,5 +1,7 @@
 import { createVehicle, getVehicleById, listVehicles, updateVehicle } from "@/services/vehiclesService";
 import type { Vehicle, VehicleInput, VehicleStatus } from "@/types/vehicles";
+import { localIsoDate } from "@/lib/utils";
+import { crmAuthHeaders } from "@/lib/auth";
 
 export type AssistantDraft = {
   values: Partial<VehicleInput>;
@@ -119,7 +121,7 @@ function parseNumber(value?: string | null) {
 }
 
 function todayDate() {
-  return new Date().toISOString().slice(0, 10);
+  return localIsoDate();
 }
 
 function parseDate(text: string, keywords: string[]) {
@@ -452,6 +454,7 @@ async function parseWithGlm(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...crmAuthHeaders(),
       },
       body: JSON.stringify({
         message: text,

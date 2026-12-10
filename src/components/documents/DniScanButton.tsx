@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { ImageUp, Loader2, ScanLine } from "lucide-react";
-import { openPicker } from "@/components/documents/DniPhotos";
+import { openPicker } from "@/lib/filePicker";
 import { Button } from "@/components/ui/button";
 import type { DniData } from "@/lib/dniBarcode";
 import { readDniPhotos } from "@/services/dniScanService";

@@ -1,3 +1,5 @@
+import { requireCrmSession } from "./_crm/session.js";
+
 const API_URL = "https://api.anthropic.com/v1/messages";
 const DEFAULT_MODEL = "claude-sonnet-5-5";
 // Vercel acepta hasta 4,5 MB por pedido: las fotos llegan achicadas desde el navegador.
@@ -144,6 +146,7 @@ export default async function handler(request, response) {
     response.status(405).json({ ok: false, error: "Metodo no permitido." });
     return;
   }
+  if (!requireCrmSession(request, response)) return;
 
   try {
     const result = await scanDni(request.body ?? {});
