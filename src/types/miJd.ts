@@ -110,6 +110,8 @@ export type MiJdConfig = {
   precio_catalogo: MiJdCatalogPrice;
   /** Link https del APK para Android. Lo usa la pagina de activacion (boton "Descargar"). */
   apk_url: string;
+  /** Versión de esa APK (ej. 0.2.0). Si la app instalada es más vieja, muestra "Hay una versión nueva". */
+  apk_version: string;
   /** Solo para el CRM (la API no la manda a la app). Vacia: se usan las de DEFAULT_QUICK_REPLIES. */
   respuestas: MiJdQuickReply[];
 };
@@ -122,6 +124,7 @@ export const DEFAULT_MI_JD_CONFIG: MiJdConfig = {
   service_meses: 12,
   precio_catalogo: "ambos",
   apk_url: "",
+  apk_version: "",
   respuestas: [],
 };
 

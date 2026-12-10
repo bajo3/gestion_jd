@@ -246,7 +246,7 @@ export function MiJdPage() {
           >
             <Icon className="h-4 w-4" />
             {label}
-            {badge(id) ? <span className="rounded-full bg-[#ff0a8a] px-2 py-0.5 text-[11px] font-bold text-white">{badge(id)}</span> : null}
+            {badge(id) ? <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">{badge(id)}</span> : null}
           </button>
         ))}
       </div>

@@ -516,6 +516,7 @@ export function normalizeMiJdConfig(raw: unknown): MiJdConfig {
       ? (data.precio_catalogo as MiJdCatalogPrice)
       : DEFAULT_MI_JD_CONFIG.precio_catalogo,
     apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim() : "",
+    apk_version: /^\d{1,3}(\.\d{1,3}){0,2}$/.test(String(data.apk_version ?? "").trim()) ? String(data.apk_version).trim() : "",
     respuestas: (Array.isArray(data.respuestas) ? data.respuestas : [])
       .map((r) => (r && typeof r === "object" ? (r as Record<string, unknown>) : {}))
       .map((r) => ({

@@ -31,7 +31,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: color.text,
         tabBarInactiveTintColor: color.textFaint,
         tabBarLabelStyle: { fontFamily: font.semibold, fontSize: 11, lineHeight: 14, minHeight: 14, marginTop: 2 },
-        tabBarBadgeStyle: { backgroundColor: color.brand, color: color.onBrand, fontFamily: font.bold, fontSize: 11 },
+        tabBarBadgeStyle: { backgroundColor: "#059669", color: "#FFFFFF", fontFamily: font.bold, fontSize: 11 },
       }}
       screenListeners={{ tabPress: () => haptic.select() }}
     >

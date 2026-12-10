@@ -236,7 +236,7 @@ export function AppShell() {
                 <span
                   title={`${newRequests} solicitudes nuevas`}
                   className={cn(
-                    "rounded-full bg-[#ff0a8a] px-2 py-0.5 text-[11px] font-bold text-white ring-1 ring-white/40",
+                    "rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white ring-1 ring-white/40",
                     collapsed ? "absolute ml-8 -mt-6" : "ml-auto",
                   )}
                 >

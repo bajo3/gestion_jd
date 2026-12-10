@@ -276,7 +276,7 @@ test("me trae la configuracion de la agencia (o la de siempre si no hay)", async
   await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
   const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
   let me = await call("me", { method: "GET", token });
-  assert.deepEqual(me.config, { whatsapp: "", sucursales: [], service_km: 10000, service_meses: 12, precio_catalogo: "ambos", apk_url: "" });
+  assert.deepEqual(me.config, { whatsapp: "", sucursales: [], service_km: 10000, service_meses: 12, precio_catalogo: "ambos", apk_url: "", apk_version: "" });
 
   tables.gestion_jd_mi_config = [{
     id: "mi_jd",
@@ -319,9 +319,12 @@ test("el aviso de respuesta sale una sola vez por respuesta", async () => {
 });
 
 test("la pagina de activacion recibe el link de descarga (solo https)", async () => {
-  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "https://expo.dev/artifacts/eas/abc.apk" } }];
+  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "https://expo.dev/artifacts/eas/abc.apk", apk_version: " 0.2.0 " } }];
   const ok = await call("app", { method: "GET" });
   assert.equal(ok.android_url, "https://expo.dev/artifacts/eas/abc.apk");
+  assert.equal(ok.android_version, "0.2.0");
+  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "https://expo.dev/artifacts/eas/abc.apk", apk_version: "nueva" } }];
+  assert.equal((await call("app", { method: "GET" })).android_version, null);
   tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "http://inseguro/app.apk" } }];
   const bad = await call("app", { method: "GET" });
   assert.equal(bad.android_url, null);

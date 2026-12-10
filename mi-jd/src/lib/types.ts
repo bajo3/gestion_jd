@@ -86,6 +86,9 @@ export type AgencyConfig = {
   service_km: number;
   service_meses: number;
   precio_catalogo: "contado" | "lista" | "ambos";
+  /** Link de la última APK y su versión (CRM > Configuración). */
+  apk_url?: string;
+  apk_version?: string;
 };
 
 export type Me = {

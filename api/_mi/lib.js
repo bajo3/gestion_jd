@@ -241,6 +241,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   service_meses: 12,
   precio_catalogo: "ambos",
   apk_url: "",
+  apk_version: "",
 });
 
 const PRICE_MODES = ["contado", "lista", "ambos"];
@@ -274,6 +275,8 @@ export function normalizeConfig(raw) {
     service_meses: positive(data.service_meses, DEFAULT_CONFIG.service_meses),
     precio_catalogo: PRICE_MODES.includes(data.precio_catalogo) ? data.precio_catalogo : DEFAULT_CONFIG.precio_catalogo,
     apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim().slice(0, 500) : "",
+    // Version de la APK de ese link (ej. 0.2.0): una app instalada mas vieja muestra "Hay una version nueva".
+    apk_version: /^\d{1,3}(\.\d{1,3}){0,2}$/.test(String(data.apk_version ?? "").trim()) ? String(data.apk_version).trim() : "",
   };
 }
 

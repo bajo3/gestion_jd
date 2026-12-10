@@ -18,6 +18,7 @@ import { Plate } from "@/components/Plate";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
 import { FadeIn, PressScale } from "@/components/motion";
 import { color, radius, space } from "@/theme";
+import { UpdateBanner } from "@/components/UpdateBanner";
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -73,6 +74,7 @@ export default function Inicio() {
         </View>
       </FadeIn>
 
+      <UpdateBanner />
       <Notice>{error}</Notice>
       <VehiclePicker />
 
