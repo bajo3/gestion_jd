@@ -55,7 +55,7 @@ export default function Inicio() {
   const anyNew = fresh.some(isNew);
   const kmNow = vehicle ? currentKm(vehicle) : null;
   const status = vehicle ? serviceStatus(vehicle) : null;
-  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? `${status.dueKm.toLocaleString("es-AR")} km` : ""].filter(Boolean).join(" o ") : "";
+  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ") : "";
 
   return (
     <Screen refreshing={loading} onRefresh={() => void Promise.all([refresh(), catalog.reload()])}>

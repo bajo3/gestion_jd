@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import type { ServiceStatus } from "@/lib/reminders";
 import { color, font, type } from "@/theme";
 import { useReducedMotion } from "./motion";
+import { miles } from "@/lib/format";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -17,7 +18,7 @@ const TONES: Record<ServiceStatus["level"], [string, string]> = {
 function centerText(status: ServiceStatus): { value: string; unit: string } {
   if (status.level === "vencido") return { value: "¡Ya!", unit: "toca service" };
   if (status.by === "km" && status.kmLeft !== null) {
-    return { value: status.kmLeft.toLocaleString("es-AR"), unit: "km" };
+    return { value: miles(status.kmLeft), unit: "km" };
   }
   if (status.days > 60) {
     const months = Math.round(status.days / 30.44);

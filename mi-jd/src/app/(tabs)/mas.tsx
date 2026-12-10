@@ -111,6 +111,12 @@ export default function Cuenta() {
         </ListGroup>
       </Section>
 
+      <Section title="Mi JD está en beta">
+        <ListGroup>
+          <ListRow icon="bug-outline" iconTone="accent" title="Reportar un problema" subtitle="Si algo no anda o se ve raro, contanos" onPress={() => router.push("/reportar")} />
+        </ListGroup>
+      </Section>
+
       <Section title="Seguridad">
         <ListGroup>
           {biometric.bio ? (
@@ -138,7 +144,7 @@ export default function Cuenta() {
 
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
         <Image source={require("../../../assets/logo-dark.png")} style={{ width: 120, height: 35, opacity: 0.85 }} resizeMode="contain" accessibilityLabel={AGENCIA.nombre} />
-        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""}</T>
+        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""} · beta</T>
       </View>
     </Screen>
   );

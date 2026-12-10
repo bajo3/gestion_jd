@@ -99,7 +99,12 @@ globalThis.fetch = async (url, init = {}) => {
     return new Response(null, { status: 204 });
   }
   if (method === "POST") {
-    const row = { id: `id-${rows.length + 1}`, estado: "nueva", created_at: new Date().toISOString(), ...JSON.parse(init.body) };
+    const input = JSON.parse(init.body);
+    // Base sin la migracion 20261210b: rechaza el tipo "problema" como lo haria el check.
+    if (table === "gestion_jd_client_requests" && globalThis.__sinTipoProblema && input.tipo === "problema") {
+      return json({ code: "23514", message: 'new row for relation "gestion_jd_client_requests" violates check constraint "gestion_jd_client_requests_tipo_check"' }, 400);
+    }
+    const row = { id: `id-${rows.length + 1}`, estado: "nueva", created_at: new Date().toISOString(), ...input };
     rows.push(row);
     return json([row], 201);
   }
@@ -225,6 +230,31 @@ test("consignacion guarda los datos del auto y pide fotos", async () => {
   assert.equal(row.datos.km, 52000);
   assert.equal(row.datos.precio, 15800);
   assert.equal(row.fotos.length, 3);
+});
+
+test("reportar un problema guarda el telefono y, sin la migracion, entra como consulta", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const datos = { seccion: "Catálogo", plataforma: "ios", sistema: "iOS 26.1", modelo: "iPhone 15", version_app: "0.1.0", build: "Expo Go" };
+  const vacio = await call("solicitudes", { token, body: { tipo: "problema", mensaje: "", datos } });
+  assert.equal(vacio.status, 400);
+  const ok = await call("solicitudes", { token, body: { tipo: "problema", mensaje: "No cargan las fotos", datos } });
+  assert.equal(ok.status, 200);
+  let row = tables.gestion_jd_client_requests.at(-1);
+  assert.equal(row.tipo, "problema");
+  assert.equal(row.datos.modelo, "iPhone 15");
+  assert.equal(row.datos.seccion, "Catálogo");
+
+  globalThis.__sinTipoProblema = true;
+  try {
+    const viejo = await call("solicitudes", { token, body: { tipo: "problema", mensaje: "Se cierra sola", datos } });
+    assert.equal(viejo.status, 200);
+  } finally {
+    globalThis.__sinTipoProblema = false;
+  }
+  row = tables.gestion_jd_client_requests.at(-1);
+  assert.equal(row.tipo, "postventa");
+  assert.match(row.mensaje, /^\[Problema con la app\] Se cierra sola/);
+  assert.match(row.mensaje, /iOS 26\.1 · iPhone 15 · Mi JD 0\.1\.0 \(Expo Go\) · Catálogo/);
 });
 
 test("una cuenta suspendida desde el CRM no entra ni usa la sesion abierta", async () => {

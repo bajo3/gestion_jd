@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { haptic } from "@/lib/haptics";
 import { CodeInput } from "@/components/CodeInput";
-import { Button, Field, Notice, Screen, StickyBar, T } from "@/components/ui";
+import { Button, Field, NumberField, Notice, Screen, StickyBar, T } from "@/components/ui";
 import { BrandMark } from "@/components/motion";
 import { color, space } from "@/theme";
 
@@ -54,7 +54,7 @@ export default function Activar() {
           <BrandMark style={{ marginBottom: 4 }} />
           <T tone="muted">Usá el código de 6 números que te dio la agencia. Después elegís una contraseña para entrar las próximas veces.</T>
         </View>
-        <Field label="DNI" keyboardType="number-pad" value={dni} onChangeText={(t) => setDni(t.replace(/\D/g, ""))} placeholder="Sin puntos" />
+        <NumberField label="DNI" value={dni} onChangeValue={setDni} placeholder="Ej: 30.123.456" />
         <View style={{ gap: 6 }}>
           <T variant="label" tone="muted">Código de la agencia</T>
           <CodeInput value={code} onChange={setCode} />

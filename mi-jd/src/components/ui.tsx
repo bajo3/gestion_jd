@@ -21,6 +21,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { color, font, HIT, motion, radius, space, type } from "@/theme";
 import { haptic } from "@/lib/haptics";
+import { milesInput, onlyDigits } from "@/lib/format";
 import { BrandMark, BrandSplash, useReducedMotion } from "./motion";
 
 export { color } from "@/theme";
@@ -380,6 +381,18 @@ export function Field({
       {error ? <T variant="caption" tone="danger">{error}</T> : hint ? <T variant="caption" tone="faint">{hint}</T> : null}
     </View>
   );
+}
+
+/**
+ * Campo de números (km, precios, costos, DNI): guarda solo los dígitos y los muestra con
+ * puntos de miles mientras se escriben (45.000, 25.000.000). No usar para año, fechas ni códigos.
+ */
+export function NumberField({
+  value,
+  onChangeValue,
+  ...props
+}: Omit<Parameters<typeof Field>[0], "value" | "onChangeText"> & { value: string; onChangeValue: (digits: string) => void }) {
+  return <Field keyboardType="number-pad" {...props} value={milesInput(value)} onChangeText={(t) => onChangeValue(onlyDigits(t))} />;
 }
 
 /** Buscador con lupa y boton para borrar. */

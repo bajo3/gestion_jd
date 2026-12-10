@@ -1,6 +1,6 @@
-import { AlertTriangle, CarFront, Store, Tag, Wrench, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bug, CarFront, Store, Tag, Wrench, type LucideIcon } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
-import type { ClientRequest, ClientRequestState, ClientRequestType } from "@/types/miJd";
+import type { ClientRequest, ClientRequestState, ClientRequestType, ProblemData } from "@/types/miJd";
 
 /** Icono y color de cada tipo de solicitud: el vendedor la identifica de un vistazo. */
 export const REQUEST_META: Record<ClientRequestType, { icon: LucideIcon; label: string; verb: string; chip: string; tile: string }> = {
@@ -9,7 +9,16 @@ export const REQUEST_META: Record<ClientRequestType, { icon: LucideIcon; label: 
   consignacion: { icon: Store, label: "Consignación", verb: "quiere dejar su auto en consignación", chip: "bg-emerald-50 text-emerald-700 ring-emerald-200", tile: "bg-emerald-100 text-emerald-700" },
   postventa: { icon: Wrench, label: "Postventa", verb: "pidió postventa", chip: "bg-sky-50 text-sky-700 ring-sky-200", tile: "bg-sky-100 text-sky-700" },
   reclamo: { icon: AlertTriangle, label: "Reclamo", verb: "hizo un reclamo", chip: "bg-red-50 text-red-700 ring-red-200", tile: "bg-red-100 text-red-700" },
+  problema: { icon: Bug, label: "Problema con la app", verb: "reportó un problema con la app", chip: "bg-slate-100 text-slate-700 ring-slate-300", tile: "bg-slate-200 text-slate-700" },
 };
+
+/** "Android 14 · Samsung SM-A515F · Mi JD 0.1.0 (Expo Go) · en Catálogo", de un reporte de problema. */
+export function problemDevice(request: ClientRequest) {
+  if (request.tipo !== "problema" || !request.datos) return "";
+  const d = request.datos as unknown as ProblemData;
+  const app = d.version_app ? `Mi JD ${d.version_app}${d.build ? ` (${d.build})` : ""}` : "";
+  return [d.sistema, d.modelo, app, d.seccion ? `en ${d.seccion}` : ""].filter(Boolean).join(" · ");
+}
 
 export const STATE_META: Record<ClientRequestState, { label: string; chip: string; dot: string }> = {
   nueva: { label: "Nueva", chip: "bg-[#ff0a8a] text-white ring-[#ff0a8a]", dot: "bg-[#ff0a8a]" },

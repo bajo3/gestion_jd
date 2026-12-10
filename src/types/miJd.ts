@@ -26,7 +26,17 @@ export const SERVICE_RECORD_LABELS: Record<ServiceRecordType, string> = {
   otro: "Otro",
 };
 
-export type ClientRequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion";
+export type ClientRequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion" | "problema";
+
+/** Lo que manda la app sola con un reporte de problema (boton "Reportar un problema", beta). */
+export type ProblemData = {
+  seccion: string | null;
+  plataforma: "ios" | "android" | "web" | null;
+  sistema: string | null;
+  modelo: string | null;
+  version_app: string | null;
+  build: string | null;
+};
 
 /** Lo que carga el cliente en Mi JD para dejar su auto en consignacion. */
 export type ConsignmentData = {
@@ -49,6 +59,7 @@ export const CLIENT_REQUEST_LABELS: Record<ClientRequestType, string> = {
   tasacion: "Tasación",
   consulta_unidad: "Consulta por unidad",
   consignacion: "Consignación",
+  problema: "Problema con la app",
 };
 
 export type ClientRequest = {

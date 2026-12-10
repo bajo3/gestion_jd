@@ -9,10 +9,10 @@ import { vehicleName } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import type { RequestType } from "@/lib/types";
 import { PhotoSlot, PhotoSourceSheet } from "@/components/PhotoSlot";
-import { Button, Chip, ChipRow, Field, Notice, Screen, Section, Segmented, StickyBar, T, type IconName } from "@/components/ui";
+import { Button, Chip, ChipRow, Field, NumberField, Notice, Screen, Section, Segmented, StickyBar, T, type IconName } from "@/components/ui";
 import { color, space } from "@/theme";
 
-type Tipo = Exclude<RequestType, "consulta_unidad" | "consignacion">;
+type Tipo = Exclude<RequestType, "consulta_unidad" | "consignacion" | "problema">;
 const TYPES: { value: Tipo; label: string }[] = [
   { value: "postventa", label: "Consulta" },
   { value: "reclamo", label: "Reclamo" },
@@ -135,7 +135,7 @@ export default function NuevaConsulta() {
         ) : null}
 
         {tipo === "tasacion" ? (
-          <Field label="Kilómetros actuales" keyboardType="number-pad" value={kilometros} onChangeText={(t) => setKilometros(t.replace(/\D/g, ""))} placeholder="Ej: 45000" />
+          <NumberField label="Kilómetros actuales" value={kilometros} onChangeValue={setKilometros} placeholder="Ej: 45.000" />
         ) : null}
 
         <Field

@@ -44,7 +44,7 @@ export type Vehicle = {
   documents: VehicleDocument[];
 };
 
-export type RequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion";
+export type RequestType = "postventa" | "reclamo" | "tasacion" | "consulta_unidad" | "consignacion" | "problema";
 
 /** Lo que carga el cliente para dejar su auto en consignacion. */
 export type ConsignmentData = {

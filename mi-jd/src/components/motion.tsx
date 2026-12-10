@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Image, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { haptic } from "@/lib/haptics";
 import { color, motion } from "@/theme";
+import { miles } from "@/lib/format";
 
 const native = Platform.OS !== "web";
 
@@ -120,7 +121,7 @@ export function PressScale({
 /** Numero que cuenta desde 0 hasta value al aparecer. */
 export function CountUp({
   value,
-  format = (n: number) => n.toLocaleString("es-AR"),
+  format = (n: number) => miles(n),
   style,
   duration = 900,
 }: {

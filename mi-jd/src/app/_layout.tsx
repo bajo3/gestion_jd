@@ -62,6 +62,7 @@ function RootStack() {
         <Stack.Screen name="recordatorios" options={{ title: "Recordatorios" }} />
         <Stack.Screen name="password" options={{ title: "Cambiar contraseña" }} />
         <Stack.Screen name="sucursales" options={{ title: "Sucursales y horarios" }} />
+        <Stack.Screen name="reportar" options={{ title: "Reportar un problema", presentation: "modal" }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="ingresar" options={{ headerShown: false }} />

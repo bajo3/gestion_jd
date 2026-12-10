@@ -9,7 +9,7 @@ import { useSession } from "@/lib/session";
 import { haptic } from "@/lib/haptics";
 import { PhotoSlot, PhotoSourceSheet } from "@/components/PhotoSlot";
 import { FadeIn } from "@/components/motion";
-import { Button, Chip, ChipRow, Field, Notice, Row, Screen, Section, Segmented, StickyBar, T, type IconName } from "@/components/ui";
+import { Button, Chip, ChipRow, Field, NumberField, Notice, Row, Screen, Section, Segmented, StickyBar, T, type IconName } from "@/components/ui";
 import { color, radius, space } from "@/theme";
 
 /** Fotos guiadas: las mismas vistas que se publican en el catalogo (la primera es la portada). */
@@ -197,7 +197,7 @@ export default function Consignar() {
               <Field label="Año" keyboardType="number-pad" maxLength={4} value={anio} onChangeText={(t) => setAnio(t.replace(/\D/g, ""))} placeholder={`Ej: ${thisYear - 4}`} />
             </View>
             <View style={{ flex: 1 }}>
-              <Field label="Kilómetros" keyboardType="number-pad" value={kilometros} onChangeText={(t) => setKilometros(t.replace(/\D/g, ""))} placeholder="Ej: 45000" />
+              <NumberField label="Kilómetros" value={kilometros} onChangeValue={setKilometros} placeholder="Ej: 45.000" />
             </View>
           </Row>
           <Field label="Color (opcional)" value={colorAuto} onChangeText={setColorAuto} placeholder="Ej: Gris plata" autoCapitalize="sentences" />
@@ -221,12 +221,11 @@ export default function Consignar() {
 
         <Section title="¿Cuánto pedís?">
           <Segmented<"USD" | "ARS"> options={[{ value: "USD", label: "Dólares" }, { value: "ARS", label: "Pesos" }]} value={moneda} onChange={setMoneda} />
-          <Field
+          <NumberField
             label="Precio pretendido"
-            keyboardType="number-pad"
             prefix={moneda === "USD" ? "US$" : "$"}
-            value={precio ? Number(precio).toLocaleString("es-AR") : ""}
-            onChangeText={(t) => setPrecio(t.replace(/\D/g, ""))}
+            value={precio}
+            onChangeValue={setPrecio}
             placeholder={moneda === "USD" ? "Ej: 18.500" : "Ej: 25.000.000"}
             hint="La agencia lo revisa con vos antes de publicar."
           />

@@ -13,6 +13,7 @@ const LABELS = {
   tasacion: "tu pedido de tasación",
   consulta_unidad: "tu consulta",
   consignacion: "tu auto en consignación",
+  problema: "tu reporte",
 };
 
 function message(row) {

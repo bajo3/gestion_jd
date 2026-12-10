@@ -1,11 +1,33 @@
+/**
+ * 1234567 -> "1.234.567". Se arma a mano porque el Intl de Hermes no agrupa igual en todos
+ * los teléfonos (en algunos toLocaleString("es-AR") devuelve "1234567" o "1,234,567").
+ */
+export function miles(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "";
+  const n = Math.round(value);
+  const grouped = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return n < 0 ? `-${grouped}` : grouped;
+}
+
+/** Lo que se escribe en un campo numérico: se guardan solo los dígitos. */
+export function onlyDigits(text: string) {
+  return text.replace(/\D/g, "");
+}
+
+/** Dígitos guardados -> lo que se ve en el campo mientras se escribe ("45000" -> "45.000"). */
+export function milesInput(digits: string | null | undefined) {
+  const d = onlyDigits(String(digits ?? "")).replace(/^0+(?=\d)/, "");
+  return d.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+}
+
 export function money(value: number | null | undefined, currency = "ARS") {
   if (value === null || value === undefined) return "";
   const prefix = currency === "USD" ? "US$ " : "$ ";
-  return prefix + Math.round(value).toLocaleString("es-AR");
+  return prefix + miles(value);
 }
 
 export function km(value: number | null | undefined) {
-  return value === null || value === undefined ? "" : `${value.toLocaleString("es-AR")} km`;
+  return value === null || value === undefined ? "" : `${miles(value)} km`;
 }
 
 /** Km como vienen de la lista de precios: "70000" -> "70.000 km"; "0km salon" queda igual. */
@@ -88,6 +110,7 @@ export const REQUEST_LABELS: Record<string, string> = {
   tasacion: "Tasación",
   consulta_unidad: "Interés en una unidad",
   consignacion: "Consignación",
+  problema: "Problema con la app",
 };
 
 export const STATE_LABELS: Record<string, string> = {

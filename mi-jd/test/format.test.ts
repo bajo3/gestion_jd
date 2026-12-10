@@ -19,3 +19,19 @@ test("money usa el prefijo de la moneda", () => {
   assert.equal(money(18500, "USD"), "US$ 18.500");
   assert.equal(money(25000000, "ARS"), "$ 25.000.000");
 });
+
+test("miles agrupa con punto sin depender del Intl del telefono", async () => {
+  const { miles, milesInput, onlyDigits } = await import("../src/lib/format.ts");
+  assert.equal(miles(0), "0");
+  assert.equal(miles(999), "999");
+  assert.equal(miles(1000), "1.000");
+  assert.equal(miles(1000000), "1.000.000");
+  assert.equal(miles(-25000), "-25.000");
+  assert.equal(miles(1234.6), "1.235");
+  assert.equal(miles(null), "");
+  assert.equal(milesInput("45000"), "45.000");
+  assert.equal(milesInput("25000000"), "25.000.000");
+  assert.equal(milesInput("0045"), "45");
+  assert.equal(milesInput(""), "");
+  assert.equal(onlyDigits("25.000.000"), "25000000");
+});

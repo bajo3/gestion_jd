@@ -1,8 +1,9 @@
 // POST /api/mi/solicitudes { tipo, vehicle_id?, price_list_id?, mensaje, kilometros, fotos[], datos? }
-// datos solo para "consignacion": { marca, modelo, version, anio, km, color, combustible, caja, precio, moneda }
+// datos para "consignacion": { marca, modelo, version, anio, km, color, combustible, caja, precio, moneda }
+// y para "problema" (boton Reportar un problema, beta): { seccion, plataforma, sistema, modelo, version_app, build }
 import { HttpError, assertOwnsVehicle, body, db, enc, handler, int, removePhotos, requireClient, soldUnitIds, text, uploadPhoto } from "./lib.js";
 
-const TIPOS = ["postventa", "reclamo", "tasacion", "consulta_unidad", "consignacion"];
+const TIPOS = ["postventa", "reclamo", "tasacion", "consulta_unidad", "consignacion", "problema"];
 const MIN_FOTOS_CONSIGNACION = 3;
 
 /** Datos del auto para dejarlo en consignacion (todo texto corto o numero). */
@@ -29,6 +30,25 @@ function consignmentData(input) {
 }
 const MAX_FOTOS = 6;
 
+/** Donde paso y en que telefono: lo manda la app sola con el reporte de un problema. */
+function problemData(input) {
+  const raw = input && typeof input === "object" ? input : {};
+  return {
+    seccion: text(raw.seccion, 40) || null,
+    plataforma: ["ios", "android", "web"].includes(raw.plataforma) ? raw.plataforma : null,
+    sistema: text(raw.sistema, 40) || null,
+    modelo: text(raw.modelo, 60) || null,
+    version_app: text(raw.version_app, 20) || null,
+    build: text(raw.build, 20) || null,
+  };
+}
+
+/** "Android 14 · Samsung SM-A515F · Mi JD 1.0.0 (3) · Catálogo" */
+function problemLine(datos) {
+  const app = datos.version_app ? `Mi JD ${datos.version_app}${datos.build ? ` (${datos.build})` : ""}` : "";
+  return [datos.sistema, datos.modelo, app, datos.seccion].filter(Boolean).join(" · ");
+}
+
 export default handler(["POST"], async (request) => {
   const { clientId } = await requireClient(request);
   const input = body(request);
@@ -45,7 +65,9 @@ export default handler(["POST"], async (request) => {
   }
 
   const mensaje = text(input.mensaje, 2000);
-  if (!["consulta_unidad", "tasacion", "consignacion"].includes(tipo) && !mensaje) throw new HttpError(400, "Contanos tu consulta.");
+  if (!["consulta_unidad", "tasacion", "consignacion"].includes(tipo) && !mensaje) {
+    throw new HttpError(400, tipo === "problema" ? "Contanos qué pasó." : "Contanos tu consulta.");
+  }
 
   // Una consulta abierta por unidad alcanza. Si trae mensaje (p. ej. pide una visita), se suma a esa
   // consulta y vuelve a "nueva" para que el vendedor la vea.
@@ -63,7 +85,7 @@ export default handler(["POST"], async (request) => {
     }
   }
 
-  const datos = tipo === "consignacion" ? consignmentData(input.datos) : null;
+  const datos = tipo === "consignacion" ? consignmentData(input.datos) : tipo === "problema" ? problemData(input.datos) : null;
 
   const fotosIn = Array.isArray(input.fotos) ? input.fotos.slice(0, MAX_FOTOS) : [];
   if (tipo === "consignacion" && fotosIn.length < MIN_FOTOS_CONSIGNACION) {
@@ -78,23 +100,34 @@ export default handler(["POST"], async (request) => {
     throw failed.reason;
   }
 
+  const row0 = {
+    client_id: clientId,
+    vehicle_id: vehicleId,
+    price_list_id: priceListId,
+    tipo,
+    mensaje: mensaje || null,
+    kilometros: int(input.kilometros),
+    fotos,
+    // Solo se manda si hay: asi las demas solicitudes no dependen de la columna nueva.
+    ...(datos ? { datos } : {}),
+  };
+  const insert = (row) => db("gestion_jd_client_requests", { method: "POST", prefer: "return=representation", body: row });
+
   let rows;
   try {
-    rows = await db("gestion_jd_client_requests", {
-      method: "POST",
-      prefer: "return=representation",
-      body: {
-        client_id: clientId,
-        vehicle_id: vehicleId,
-        price_list_id: priceListId,
-        tipo,
-        mensaje: mensaje || null,
-        kilometros: int(input.kilometros),
-        fotos,
-        // Solo se manda si hay: asi las demas solicitudes no dependen de la columna nueva.
-        ...(datos ? { datos } : {}),
-      },
-    });
+    try {
+      rows = await insert(row0);
+    } catch (err) {
+      // Sin la migracion 20261210b la base no conoce el tipo "problema": el reporte no se pierde,
+      // entra como consulta con el aviso y el telefono en el texto.
+      if (tipo !== "problema" || !String(err.detail ?? "").includes("tipo_check")) throw err;
+      const extra = problemLine(datos);
+      rows = await insert({
+        ...row0,
+        tipo: "postventa",
+        mensaje: [`[Problema con la app] ${mensaje}`, extra].filter(Boolean).join("\n\n").slice(0, 4000),
+      });
+    }
   } catch (err) {
     await removePhotos(fotos);
     throw err;

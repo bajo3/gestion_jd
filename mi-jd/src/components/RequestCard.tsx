@@ -12,6 +12,7 @@ const ICONS: Record<RequestType, IconName> = {
   tasacion: "pricetag-outline",
   consulta_unidad: "car-sport-outline",
   consignacion: "storefront-outline",
+  problema: "bug-outline",
 };
 
 const STEPS = ["Enviada", "En curso", "Respondida"];
