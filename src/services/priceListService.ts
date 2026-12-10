@@ -11,7 +11,7 @@ import {
 } from "@/lib/priceList";
 import { readStorage, writeStorage } from "@/lib/storage";
 import { generateId } from "@/lib/utils";
-import { ARCHIVED_SNAPSHOT, canAutoClean, findOnlyMatch } from "@/lib/priceListCleanup";
+import { ARCHIVED_SNAPSHOT, assignSheetRows, canAutoClean, findOnlyMatch, MAX_IDENTITY_EDITS } from "@/lib/priceListCleanup";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
 import { syncToSheet } from "@/services/sheetsSyncService";
 import { emptyPriceListItem, type PriceCurrency, type PriceListItem, type PriceListItemInput } from "@/types/priceList";
@@ -423,84 +423,97 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
 
   const result: SheetPullResult = { ...EMPTY_SHEET_PULL, highlightedRows: sheet.highlightedRows ?? [] };
 
-  // Registros cuya fila quedo vacia o es un titulo de marca: se movieron o se borraron alla.
   // Una planilla sin filas no es "todo borrado": es una lectura rara, no se toca nada.
-  const rowIsGone = (item: PriceListItem) => {
-    const values = rows[(item.sheetRow ?? 0) - 1] ?? [];
-    return isSheetRowEmpty(values) || isSheetBrandHeader(values);
-  };
-  const linked = items.filter((item) => item.sheetRow);
-  const goneIds = new Set(rows.length ? linked.filter(rowIsGone).map((item) => item.id) : []);
-  let pending = linked.filter((item) => goneIds.has(item.id));
-  const autoClean = canAutoClean(pending.length, linked.length);
+  if (!rows.length) return result;
 
-  for (const [index, values] of rows.entries()) {
+  // Cada fila con un auto, con la marca del titulo de arriba.
+  const carRows = rows.flatMap((values, index) => {
+    if (isSheetRowEmpty(values) || isSheetBrandHeader(values)) return [];
+    if ((values[0] ?? "").trim().toUpperCase() === "UNIDAD") return [];
     const sheetRow = index + 1;
-    if (isSheetRowEmpty(values) || isSheetBrandHeader(values)) continue;
+    const brand = brandForRow(rows, index);
+    const input = sheetValuesToPriceListInput(values, { ...emptyPriceListItem(brand), sheetRow, sortOrder: sheetRow * 10 });
+    return [{ ...input, sheetRow, values, brand, input }];
+  });
 
-    let item = bySheetRow.get(sheetRow);
+  // El numero de fila no alcanza: si se inserta o se borra una fila, todas las de abajo se corren y
+  // cada registro veria el auto de al lado. Se empareja por auto (src/lib/priceListCleanup.ts).
+  const linked = items.filter((item) => item.sheetRow);
+  const byId = new Map(items.map((item) => [item.id, item]));
+  const assignment = assignSheetRows(
+    carRows.map(({ brand, unit, version, yearLabel, kmLabel, sheetRow }) => ({ brand, unit, version, yearLabel, kmLabel, sheetRow })),
+    linked,
+  );
 
-    // La marca no viaja en las columnas: es el titulo que hay arriba de la fila. Si se
-    // reordeno la planilla, el vehiculo sigue a su titulo, sino quedaba con la marca vieja.
-    if (item) {
-      const sheetBrand = brandForRow(rows, index);
-      if (sheetBrand && item.brand.trim().toUpperCase() !== sheetBrand) {
-        const moved = await applyBrand(item, sheetBrand);
-        if (moved) {
-          item = moved;
-          result.rebranded.push(moved);
-        }
-      }
-    }
+  // Freno: demasiados autos sin fila o demasiadas filas con otro auto escrito encima huele a
+  // planilla corrida o leida mal. No se toca nada hasta que la planilla se acomode.
+  if (!canAutoClean(assignment.missing.length, linked.length) || assignment.identityEdits.length > MAX_IDENTITY_EDITS) {
+    return {
+      ...result,
+      error:
+        `La planilla cambio mucho de golpe (${assignment.missing.length} autos sin fila, ` +
+        `${assignment.identityEdits.length} filas con otro auto). No se aplico nada para no mezclar autos: revisa la planilla.`,
+    };
+  }
 
-    const base = item ? priceListItemToInput(item) : emptyPriceListItem();
-    const signature = sheetValuesSignature(normalizeSheetValues(values, base));
+  // Mudanzas: primero se liberan las filas (sheet_row es unico) y despues se ocupan las nuevas.
+  const moves = [...assignment.byRow].filter(([row, id]) => byId.get(id)?.sheetRow !== row);
+  const targetRows = new Set(moves.map(([row]) => row));
+  const toRelease = [
+    ...moves.map(([, id]) => id),
+    ...assignment.missing.filter((id) => targetRows.has(byId.get(id)?.sheetRow ?? -1)),
+  ];
+  if (toRelease.length) {
+    const released = await releaseSheetRows(toRelease);
+    if (!released) return { ...result, error: "No se pudieron reacomodar las filas de la planilla en la base." };
+  }
 
-    if (!item) {
+  for (const row of carRows) {
+    const { sheetRow, values, brand } = row;
+    const id = assignment.byRow.get(sheetRow);
+
+    if (!id) {
       // Fila cargada a mano en la planilla: se da de alta como vehiculo nuevo.
-      const brand = brandForRow(rows, index);
-      if (!brand || (values[0] ?? "").trim().toUpperCase() === "UNIDAD") continue;
-
-      const input = sheetValuesToPriceListInput(values, {
-        ...emptyPriceListItem(brand),
-        sheetRow,
-        sortOrder: sheetRow * 10,
-      });
-
-      // Si es un auto cuya fila vieja quedo vacia, se cortó y pegó: se muda el registro de
-      // siempre (con sus fotos, favoritos y solicitudes) en vez de crear una copia.
-      const moved = autoClean ? findOnlyMatch(input, pending) : null;
-      if (moved) {
-        const movedInput = sheetValuesToPriceListInput(values, {
-          ...priceListItemToInput(moved),
-          brand,
-          sheetRow,
-          sortOrder: sheetRow * 10,
-        });
-        const movedSignature = sheetValuesSignature(normalizeSheetValues(values, movedInput));
-        const reattached = await applySheetImport(moved, movedInput, movedSignature);
-        if (reattached) {
-          result.reattached.push(reattached);
-          pending = pending.filter((entry) => entry.id !== moved.id);
-          continue;
-        }
-      }
-
-      const created = await insertImportedItem(input, signature);
+      if (!brand) continue;
+      const created = await insertImportedItem(row.input, sheetValuesSignature(normalizeSheetValues(values, row.input)));
       if (created) result.created.push(created);
       continue;
     }
 
+    let item = byId.get(id) as PriceListItem;
+
+    if (item.sheetRow !== sheetRow) {
+      // Se corrio o se corto y pego: el registro de siempre (fotos, favoritos, solicitudes) se muda.
+      const moved = await applyRow(item, sheetRow, brand || item.brand);
+      if (!moved) continue;
+      item = moved;
+      byId.set(item.id, item);
+      result.reattached.push(item);
+    } else if (brand && item.brand.trim().toUpperCase() !== brand) {
+      // La marca no viaja en las columnas: es el titulo que hay arriba de la fila.
+      const rebranded = await applyBrand(item, brand);
+      if (rebranded) {
+        item = rebranded;
+        byId.set(item.id, item);
+        result.rebranded.push(rebranded);
+      }
+    }
+
+    const base = priceListItemToInput(item);
+    const signature = sheetValuesSignature(normalizeSheetValues(values, base));
+
     // Sin snapshot no hay con que comparar: pasa la primera vez, con la lista
     // recien importada. Como la base se sembro desde la planilla, la planilla
     // manda, y si ya coinciden solo se adopta el snapshot sin ruido.
-    if (!item.sheetSnapshot) {
+    if (!item.sheetSnapshot || item.sheetSnapshot === ARCHIVED_SNAPSHOT) {
       if (signature === priceListItemSignature(item)) {
         await markSheetSynced(item, item.sheetRow, signature);
       } else {
-        const input = sheetValuesToPriceListInput(values, base);
-        const imported = await applySheetImport(item, input, signature);
-        if (imported) result.imported.push(imported);
+        const imported = await applySheetImport(item, sheetValuesToPriceListInput(values, base), signature);
+        if (imported) {
+          byId.set(imported.id, imported);
+          result.imported.push(imported);
+        }
       }
       continue;
     }
@@ -520,9 +533,11 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
     }
 
     if (sheetChanged) {
-      const input = sheetValuesToPriceListInput(values, base);
-      const imported = await applySheetImport(item, input, signature);
-      if (imported) result.imported.push(imported);
+      const imported = await applySheetImport(item, sheetValuesToPriceListInput(values, base), signature);
+      if (imported) {
+        byId.set(imported.id, imported);
+        result.imported.push(imported);
+      }
       continue;
     }
 
@@ -530,24 +545,47 @@ export async function pullSheetChanges(items: PriceListItem[]): Promise<SheetPul
     await pushItemToSheet(item);
   }
 
-  if (!pending.length) return result;
-  if (!autoClean) {
-    result.orphans = pending;
-    return result;
-  }
+  if (!assignment.missing.length) return result;
 
   // Lo que sigue en la planilla, para reconocer las copias viejas.
-  const live = [
-    ...linked.filter((item) => !goneIds.has(item.id)),
-    ...result.reattached,
-    ...result.created,
-  ];
+  const assignedIds = new Set(assignment.byRow.values());
+  const live = [...[...assignedIds].map((id) => byId.get(id) as PriceListItem), ...result.created];
+  const pending = assignment.missing.map((id) => byId.get(id) as PriceListItem);
 
   const cleaned = await cleanUpOrphans(pending, live);
   result.removedCopies = cleaned.removedCopies;
   result.archived = cleaned.archived;
   result.orphans = cleaned.failed;
   return result;
+}
+
+/** Deja sin fila a estos registros, para poder mudarlos sin chocar con el indice unico de sheet_row. */
+async function releaseSheetRows(ids: string[]) {
+  if (!isSupabaseConfigured || !supabase) return false;
+  try {
+    const { error } = await supabase.from(PRICE_LIST_TABLE).update({ sheet_row: null }).in("id", ids).eq("app_source", APP_SOURCE);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Muda un registro a otra fila de la planilla (y a la marca de esa fila), sin tocar sus datos. */
+async function applyRow(item: PriceListItem, sheetRow: number, brand: string) {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data, error } = await supabase
+      .from(PRICE_LIST_TABLE)
+      .update({ sheet_row: sheetRow, sort_order: sheetRow * 10, brand })
+      .eq("id", item.id)
+      .eq("app_source", APP_SOURCE)
+      .select("*")
+      .single();
+    if (error || !data) return null;
+    return mapDbItem(data as DbPriceListItem);
+  } catch {
+    return null;
+  }
 }
 
 /**
