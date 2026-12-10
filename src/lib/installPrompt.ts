@@ -37,6 +37,14 @@ function isIos() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
+/** El boton de instalar es solo para celulares/tablets: en la PC no aparece. */
+function isMobileDevice() {
+  const touch = window.matchMedia?.("(pointer: coarse)").matches ?? false;
+  return isIos() || (touch && /android|mobile/i.test(navigator.userAgent));
+}
+
+const DISMISS_KEY = "jd-install-dismissed";
+
 export function useInstallApp() {
   const [, setTick] = useState(0);
   useEffect(() => {
@@ -48,9 +56,14 @@ export function useInstallApp() {
   }, []);
 
   const installed = isInstalled();
+  const dismissed = localStorage.getItem(DISMISS_KEY) === "1";
   return {
-    /** Hay que mostrar el boton: se puede instalar directo o, en iPhone, explicando los pasos. */
-    available: !installed && (Boolean(deferred) || isIos()),
+    /** Hay que mostrar el boton: celular, sin instalar, sin descartar y con forma de instalar. */
+    available: !installed && !dismissed && isMobileDevice() && (Boolean(deferred) || isIos()),
+    dismiss: () => {
+      localStorage.setItem(DISMISS_KEY, "1");
+      notify();
+    },
     needsInstructions: !deferred && isIos(),
     install: async () => {
       if (!deferred) return false;
