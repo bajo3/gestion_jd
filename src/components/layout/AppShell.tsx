@@ -27,6 +27,7 @@ import { useInstallApp } from "@/lib/installPrompt";
 import { cn } from "@/lib/utils";
 import { listVehiclesWithMissingSaleData } from "@/lib/saleMissingData";
 import { listVehicles } from "@/services/vehiclesService";
+import { supabase } from "@/services/supabaseClient";
 
 // El asistente flotante no hace falta para pintar el menu: se descarga aparte
 // y no suma peso a la carga inicial de cada pantalla.
@@ -45,7 +46,7 @@ const navigation = [
   { to: "/boletos", label: "Cargar boletos", icon: ScanText },
   { to: "/leads", label: "Leads", icon: Inbox },
   { to: "/ventas/clientes", label: "Clientes", icon: Users },
-  { to: "/solicitudes", label: "Solicitudes Mi JD", icon: Smartphone },
+  { to: "/mijd", label: "MI-JD", icon: Smartphone },
   { to: "/consultas", label: "Consultas", icon: Search },
   { to: "/lista-precios", label: "Lista de precios", icon: Tag },
   { to: "/infracciones", label: "Infracciones", icon: ShieldAlert },
@@ -82,6 +83,7 @@ export function AppShell() {
   const location = useLocation();
   const navigate = useNavigate();
   const [missingSales, setMissingSales] = useState(0);
+  const [newRequests, setNewRequests] = useState(0);
   const installApp = useInstallApp();
 
   const handleInstall = async () => {
@@ -108,6 +110,22 @@ export function AppShell() {
         if (active) setMissingSales(listVehiclesWithMissingSaleData(vehicles).length);
       })
       .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [location.pathname]);
+
+  // Contador en "MI-JD": solicitudes nuevas de clientes desde la app.
+  useEffect(() => {
+    let active = true;
+    // Consulta directa (y no miJdService) para no sumar ese modulo a la carga inicial.
+    if (supabase) {
+      void supabase
+        .from("gestion_jd_client_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("estado", "nueva")
+        .then(({ count }) => active && setNewRequests(count ?? 0));
+    }
     return () => {
       active = false;
     };
@@ -214,6 +232,17 @@ export function AppShell() {
               >
                 {item.label}
               </span>
+              {item.to === "/mijd" && newRequests > 0 ? (
+                <span
+                  title={`${newRequests} solicitudes nuevas`}
+                  className={cn(
+                    "rounded-full bg-[#ff0a8a] px-2 py-0.5 text-[11px] font-bold text-white ring-1 ring-white/40",
+                    collapsed ? "absolute ml-8 -mt-6" : "ml-auto",
+                  )}
+                >
+                  {newRequests}
+                </span>
+              ) : null}
               {item.to === "/ventas" && missingSales > 0 ? (
                 <span
                   title={`${missingSales} ventas con datos faltantes`}

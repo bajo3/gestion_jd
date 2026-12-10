@@ -2,6 +2,7 @@
   "expo": {
     "name": "Mi JD",
     "slug": "mi-jd",
+    "owner": "bajo31",
     "scheme": "mijd",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -48,14 +49,23 @@
         }
       ],
       "expo-image",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Para entrar a Mi JD con Face ID."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
     },
     "extra": {
       "apiUrl": "https://gestion-jd.vercel.app",
-      "agenciaWhatsapp": ""
+      "agenciaWhatsapp": "",
+      "eas": {
+        "projectId": "08514e4f-61e4-4991-b0f1-a38d702f0a34"
+      }
     },
     "web": {
       "bundler": "metro",

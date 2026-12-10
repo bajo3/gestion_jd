@@ -1,11 +1,18 @@
-import { Image, Platform, View } from "react-native";
+import { useEffect, useState } from "react";
+import { Image, Platform, Share, StyleSheet, Switch, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
 import { AGENCIA } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { authenticate, biometricSupport, isBiometricEnabled, markOffered, setBiometricEnabled, type Biometric } from "@/lib/biometric";
+import { haptic } from "@/lib/haptics";
+import { toast } from "@/components/Toast";
+import { PressScale } from "@/components/motion";
 import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
-import { space } from "@/theme";
+import { color, radius, space } from "@/theme";
 
 async function logout(signOut: () => Promise<void>) {
   if (Platform.OS !== "web") {
@@ -15,8 +22,48 @@ async function logout(signOut: () => Promise<void>) {
   await signOut();
 }
 
+/** Huella / Face ID: solo aparece si el celular la tiene configurada. */
+function useBiometricSetting() {
+  const [bio, setBio] = useState<Biometric | null>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void Promise.all([biometricSupport(), isBiometricEnabled()]).then(([support, enabled]) => {
+      setBio(support);
+      setOn(enabled);
+    });
+  }, []);
+  async function toggle(next: boolean) {
+    if (!bio) return;
+    if (next && !(await authenticate(`Confirmá tu ${bio.name}`))) return;
+    await setBiometricEnabled(next);
+    await markOffered();
+    setOn(next);
+    haptic.success();
+    toast(next ? `Listo: al abrir Mi JD te vamos a pedir tu ${bio.name}.` : `Ya no te pedimos la ${bio.name} para entrar.`);
+  }
+  return { bio, on, toggle };
+}
+
+/** Mensaje para recomendar la agencia; si hay WhatsApp, va el link directo. */
+async function recommend(name: string) {
+  const first = name.split(/\s+/)[0] ?? "";
+  const wa = AGENCIA.whatsapp ? `https://wa.me/${AGENCIA.whatsapp}?text=${encodeURIComponent(`Hola, vengo recomendado por ${first || "un cliente"}.`)}` : "";
+  const message = [
+    `Te recomiendo ${AGENCIA.nombre}: compré mi auto ahí y lo sigo todo desde su app, Mi JD.`,
+    wa ? `Si estás buscando auto, escribiles: ${wa}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const result = await Share.share({ message }).catch(() => null);
+  if (result?.action === Share.sharedAction) {
+    haptic.success();
+    toast("¡Gracias por recomendarnos!");
+  }
+}
+
 export default function Cuenta() {
   const { me, signOut, unread } = useSession();
+  const biometric = useBiometricSetting();
   const client = me?.client;
   const favorites = me?.favorites.length ?? 0;
   const contact = [client?.celular || client?.telefono, client?.email].filter(Boolean).join(" · ");
@@ -31,6 +78,19 @@ export default function Cuenta() {
           {contact ? <T variant="caption" tone="faint" numberOfLines={1}>{contact}</T> : null}
         </View>
       </Row>
+
+      <PressScale label="Recomendá Jesús Díaz" onPress={() => void recommend(client?.nombre ?? "")} scaleTo={0.98}>
+        <LinearGradient colors={["#43101F", "#1F1218", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.recommend}>
+          <View style={styles.recommendIcon}>
+            <Ionicons name="gift-outline" size={22} color={color.onBrand} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <T variant="bodyStrong">¿Conocés a alguien que busca auto?</T>
+            <T variant="caption" tone="muted">Recomendanos con un mensaje. Le llega el WhatsApp de la agencia.</T>
+          </View>
+          <Ionicons name="share-social-outline" size={20} color={color.accent} />
+        </LinearGradient>
+      </PressScale>
 
       <Section title="Lo tuyo">
         <ListGroup>
@@ -53,6 +113,24 @@ export default function Cuenta() {
 
       <Section title="Seguridad">
         <ListGroup>
+          {biometric.bio ? (
+            <ListRow
+              icon={biometric.bio.icon}
+              title={`Entrar con ${biometric.bio.name}`}
+              subtitle="Te la pedimos al abrir la app"
+              onPress={() => void biometric.toggle(!biometric.on)}
+              chevron={false}
+              right={
+                <Switch
+                  value={biometric.on}
+                  onValueChange={(next) => void biometric.toggle(next)}
+                  trackColor={{ true: color.brand, false: color.line }}
+                  thumbColor={color.onBrand}
+                  accessibilityLabel={`Entrar con ${biometric.bio.name}`}
+                />
+              }
+            />
+          ) : null}
           <ListRow icon="key-outline" title="Cambiar contraseña" onPress={() => router.push("/password")} />
           <ListRow icon="log-out-outline" iconTone="danger" title="Cerrar sesión" chevron={false} onPress={() => void logout(signOut)} />
         </ListGroup>
@@ -65,3 +143,16 @@ export default function Cuenta() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  recommend: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.brandGlow,
+  },
+  recommendIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
+});

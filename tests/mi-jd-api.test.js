@@ -36,7 +36,8 @@ function seed(code = "123456") {
     vehicle_documents: [{ id: "d1", vehicle_id: VEH, file_name: "titulo.pdf", visible_cliente: true }, { id: "d2", vehicle_id: VEH, file_name: "interno", visible_cliente: false }],
     gestion_jd_client_requests: [],
     gestion_jd_favorites: [],
-    gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }],
+    gestion_jd_catalogo: [{ id: "p1", brand: "VW", unit: "Gol", cash_price: 100 }, { id: "p2", brand: "FIAT", unit: "Cronos", cash_price: 90 }],
+    gestion_jd_lista_precios: [{ id: "p1", control_mark: "Disponible" }, { id: "p2", control_mark: "Vendido" }],
     gestion_jd_client_push_tokens: [],
   };
 }
@@ -56,9 +57,21 @@ function match(row, params) {
     if (op === "eq" && String(cell) !== val) return false;
     if (op === "is" && (cell ?? null) !== parseValue(val)) return false;
     if (op === "not" && val === "is.null" && cell == null) return false;
+    if (op === "ilike") {
+      const re = new RegExp(`^${val.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "i");
+      if (!re.test(String(cell ?? ""))) return false;
+    }
     if (op === "in") {
       const list = val.slice(1, -1).split(",").map((s) => s.replace(/^"|"$/g, ""));
       if (!list.includes(String(cell))) return false;
+    }
+    if (op === "neq" && String(cell) === val) return false;
+    if (key === "or") {
+      const options = raw.slice(1, -1).split(",").map((part) => {
+        const [col, ...restPart] = part.split(".");
+        return [col, restPart.join(".")];
+      });
+      if (!options.some((option) => match(row, [option]))) return false;
     }
   }
   return true;
@@ -76,7 +89,9 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === "GET") return json(rows.filter((r) => match(r, params)));
   if (method === "PATCH") {
     const patch = JSON.parse(init.body);
-    rows.filter((r) => match(r, params)).forEach((r) => Object.assign(r, patch));
+    const hit = rows.filter((r) => match(r, params));
+    hit.forEach((r) => Object.assign(r, patch));
+    if (String(init.headers?.Prefer ?? "").includes("representation")) return json(hit);
     return new Response(null, { status: 204 });
   }
   if (method === "DELETE") {
@@ -171,6 +186,14 @@ test("solicitudes y favoritos", async () => {
   const u2 = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p1" } });
   assert.equal(u1.status, 200);
   assert.equal(u2.duplicate, true);
+  // Pedir una visita sobre una consulta abierta suma el mensaje y la vuelve a "nueva".
+  const open = tables.gestion_jd_client_requests.find((r) => r.price_list_id === "p1");
+  open.estado = "en_curso";
+  const visit = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p1", mensaje: "Quiero ir el jueves por la tarde." } });
+  assert.equal(visit.duplicate, true);
+  assert.equal(tables.gestion_jd_client_requests.filter((r) => r.price_list_id === "p1").length, 1);
+  assert.equal(open.mensaje, "Quiero ir el jueves por la tarde.");
+  assert.equal(open.estado, "nueva");
   const f = await call("favoritos", { token, body: { price_list_id: "p1" } });
   assert.equal(f.status, 200);
   assert.equal(tables.gestion_jd_favorites[0].precio_al_guardar, 100);
@@ -179,7 +202,97 @@ test("solicitudes y favoritos", async () => {
   assert.equal(tables.gestion_jd_favorites.length, 0);
 });
 
+test("el catalogo no muestra las unidades marcadas como vendidas", async () => {
+  const r = await call("catalogo", { method: "GET" });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.items.map((i) => i.id), ["p1"]);
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const sold = await call("solicitudes", { token, body: { tipo: "consulta_unidad", price_list_id: "p2" } });
+  assert.equal(sold.status, 404);
+});
+
+test("consignacion guarda los datos del auto y pide fotos", async () => {
+  const { token } = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const datos = { marca: "Fiat", modelo: "Cronos", anio: 2021, km: "52.000", precio: "15800", moneda: "USD" };
+  const sinFotos = await call("solicitudes", { token, body: { tipo: "consignacion", datos, fotos: [] } });
+  assert.equal(sinFotos.status, 400);
+  const foto = "data:image/jpeg;base64,/9j/AA==";
+  const ok = await call("solicitudes", { token, body: { tipo: "consignacion", datos, fotos: [foto, foto, foto] } });
+  assert.equal(ok.status, 200);
+  const row = tables.gestion_jd_client_requests.at(-1);
+  assert.equal(row.tipo, "consignacion");
+  assert.equal(row.datos.marca, "Fiat");
+  assert.equal(row.datos.km, 52000);
+  assert.equal(row.datos.precio, 15800);
+  assert.equal(row.fotos.length, 3);
+});
+
+test("una cuenta suspendida desde el CRM no entra ni usa la sesion abierta", async () => {
+  await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  tables.gestion_jd_client_accounts[0].blocked_at = new Date().toISOString();
+  const me = await call("me", { method: "GET", token });
+  assert.equal(me.status, 403);
+  const wrong = await call("login", { body: { dni: "30123456", password: "otra" } });
+  assert.equal(wrong.status, 401); // con la contrasena mal no se revela la suspension
+  const right = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  assert.equal(right.status, 403);
+  tables.gestion_jd_client_accounts[0].blocked_at = null;
+  const back = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  assert.equal(back.status, 200);
+});
+
+test("me trae la configuracion de la agencia (o la de siempre si no hay)", async () => {
+  await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
+  const { token } = await call("login", { body: { dni: "30123456", password: "clave123" } });
+  let me = await call("me", { method: "GET", token });
+  assert.deepEqual(me.config, { whatsapp: "", sucursales: [], service_km: 10000, service_meses: 12, precio_catalogo: "ambos", apk_url: "" });
+
+  tables.gestion_jd_mi_config = [{
+    id: "mi_jd",
+    data: {
+      whatsapp: "+54 9 2494 123456",
+      service_km: "15000",
+      precio_catalogo: "otro",
+      sucursales: [
+        { nombre: "Central", direccion: "Av. 1", mapa: "javascript:alert(1)", horarios: ["L a V 9-18", ""], telefonos: "x" },
+        { nombre: "" },
+      ],
+    },
+  }];
+  me = await call("me", { method: "GET", token });
+  assert.equal(me.config.whatsapp, "5492494123456");
+  assert.equal(me.config.service_km, 15000);
+  assert.equal(me.config.service_meses, 12);
+  assert.equal(me.config.precio_catalogo, "ambos");
+  assert.deepEqual(me.config.sucursales, [{ nombre: "Central", direccion: "Av. 1", mapa: "", horarios: ["L a V 9-18"], telefonos: [] }]);
+});
+
 test("accion inexistente da 404", async () => {
   const r = await call("nada");
   assert.equal(r.status, 404);
+});
+
+test("el aviso de respuesta sale una sola vez por respuesta", async () => {
+  tables.gestion_jd_client_requests.push({ id: "r1", client_id: CLIENT, tipo: "postventa", estado: "en_curso", respuesta: "Te esperamos el lunes.", updated_at: new Date().toISOString() });
+  tables.gestion_jd_client_push_tokens.push({ client_id: CLIENT, token: "ExponentPushToken[x]" });
+  const first = await call("aviso", { body: { request_id: "r1" } });
+  assert.equal(first.status, 200);
+  assert.notEqual(first.already, true);
+  const again = await call("aviso", { body: { request_id: "r1" } });
+  assert.equal(again.already, true);
+  assert.equal(again.sent, 0);
+  // Una respuesta nueva vuelve a avisar.
+  tables.gestion_jd_client_requests[0].respuesta = "Cambiamos el turno al martes.";
+  const changed = await call("aviso", { body: { request_id: "r1" } });
+  assert.notEqual(changed.already, true);
+});
+
+test("la pagina de activacion recibe el link de descarga (solo https)", async () => {
+  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "https://expo.dev/artifacts/eas/abc.apk" } }];
+  const ok = await call("app", { method: "GET" });
+  assert.equal(ok.android_url, "https://expo.dev/artifacts/eas/abc.apk");
+  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { apk_url: "http://inseguro/app.apk" } }];
+  const bad = await call("app", { method: "GET" });
+  assert.equal(bad.android_url, null);
 });

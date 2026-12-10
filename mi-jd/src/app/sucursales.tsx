@@ -1,10 +1,13 @@
 import { Linking, View } from "react-native";
 import { SUCURSALES } from "@/lib/config";
+import { useSession } from "@/lib/session";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { Button, Divider, EmptyState, Row, Screen, Surface, T } from "@/components/ui";
 import { space } from "@/theme";
 
 export default function Sucursales() {
+  // Las sucursales llegan con /me (configuracion del CRM): suscribirse a la sesion re-renderiza al llegar.
+  useSession();
   return (
     <Screen edges={[]}>
       {SUCURSALES.length ? (

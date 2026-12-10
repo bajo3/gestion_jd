@@ -15,6 +15,8 @@
   a.btn { display: block; background: #fff; color: #000; text-decoration: none; font-weight: 700; padding: 14px; border-radius: 14px; margin-top: 12px; }
   a.btn.alt { background: #222; color: #fff; }
   .small { font-size: 13px; color: #888; }
+  .hint { font-size: 14px; color: #ff6b93; margin-top: 14px; }
+  a.btn:first-of-type { background: #ec1853; color: #fff; }
 </style>
 </head>
 <body>
@@ -24,19 +26,23 @@
   <p>La libreta de tu auto, recordatorios de service y contacto directo con la agencia.</p>
   <div id="code" class="code" hidden></div>
   <p id="dni" class="small" hidden></p>
-  <a id="open" class="btn" href="#">Abrir Mi JD</a>
-  <a id="android" class="btn alt" hidden>Descargar para Android</a>
-  <p class="small">Si todavía no tenés la app, pedile a tu vendedor el link de descarga.</p>
+  <p id="step" class="small" hidden><b>1.</b> Descargá e instalá la app. <b>2.</b> Volvé a este link y tocá "Abrir Mi JD".</p>
+  <a id="android" class="btn" hidden>Descargar Mi JD para Android</a>
+  <a id="open" class="btn alt" href="#">Abrir Mi JD</a>
+  <p id="nope" class="hint" hidden>¿No se abrió? Primero tenés que instalar la app.</p>
+  <p id="ios" class="small" hidden>Por ahora Mi JD está solo para Android. Pronto la vas a tener en iPhone.</p>
+  <p id="ask" class="small">Si todavía no tenés la app, pedile a tu vendedor el link de descarga.</p>
 </main>
 <script>
-  // Lo que se edita cuando la app se publique en las tiendas o haya un APK para descargar.
-  var ANDROID_URL = ""; // ej: https://play.google.com/store/apps/details?id=com.jesusdiazautomotores.mijd
-
+  // El link de descarga se edita en el CRM (MI-JD > Configuración) y llega por /api/mi/app.
   var params = new URLSearchParams(location.search);
   var code = (params.get("c") || "").replace(/\D/g, "").slice(0, 6);
   var dni = (params.get("dni") || "").replace(/\D/g, "").slice(0, 10);
   var deepLink = "mijd://activar" + (code ? "?c=" + code + (dni ? "&dni=" + dni : "") : "");
-  document.getElementById("open").href = deepLink;
+  var isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  var hasDownload = false;
+  var open = document.getElementById("open");
+  open.href = deepLink;
   if (code) {
     var el = document.getElementById("code");
     el.textContent = code;
@@ -47,11 +53,32 @@
     d.textContent = "Ingresá con tu DNI " + dni + " y este código.";
     d.hidden = false;
   }
-  if (ANDROID_URL) {
+  if (isIOS) document.getElementById("ios").hidden = false;
+
+  function showDownload(url) {
+    if (isIOS || !url) return;
+    hasDownload = true;
     var a = document.getElementById("android");
-    a.href = ANDROID_URL;
+    a.href = url;
     a.hidden = false;
+    document.getElementById("step").hidden = false;
+    document.getElementById("ask").hidden = true;
   }
+
+  fetch("/api/mi/app")
+    .then(function (r) { return r.json(); })
+    .then(function (data) { showDownload(data && data.android_url); })
+    .catch(function () {});
+
+  // Si la app no esta instalada, el deep link no hace nada: a los 1,5 s se avisa.
+  open.addEventListener("click", function () {
+    setTimeout(function () {
+      if (document.visibilityState === "visible") {
+        document.getElementById("nope").hidden = false;
+        if (hasDownload) document.getElementById("android").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 1500);
+  });
 </script>
 </body>
 </html>

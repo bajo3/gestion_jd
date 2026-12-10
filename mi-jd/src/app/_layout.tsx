@@ -14,6 +14,7 @@ import { BarlowSemiCondensed_800ExtraBold } from "@expo-google-fonts/barlow-semi
 import { SessionProvider, useSession } from "@/lib/session";
 import { Loading } from "@/components/ui";
 import { ToastHost } from "@/components/Toast";
+import { BiometricLock } from "@/components/BiometricLock";
 import { color, font } from "@/theme";
 
 function useNotifications(signedIn: boolean) {
@@ -50,7 +51,8 @@ function RootStack() {
         headerBackButtonDisplayMode: "minimal",
       }}
     >
-      <Stack.Protected guard={signedIn}>
+      {/* Sin sesion se abre el ingreso con DNI y contraseña (sin redirectTo iria a la primera pantalla libre, que es activar). */}
+      <Stack.Protected guard={signedIn} redirectTo="/ingresar">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="registro" options={{ title: "Cargar en la libreta", presentation: "modal" }} />
         <Stack.Screen name="nueva-consulta" options={{ title: "Nueva consulta", presentation: "modal" }} />
@@ -61,7 +63,7 @@ function RootStack() {
         <Stack.Screen name="password" options={{ title: "Cambiar contraseña" }} />
         <Stack.Screen name="sucursales" options={{ title: "Sucursales y horarios" }} />
       </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
+      <Stack.Protected guard={!signedIn} redirectTo="/">
         <Stack.Screen name="ingresar" options={{ headerShown: false }} />
       </Stack.Protected>
       {/* Activar queda siempre disponible: el link del QR puede llegar con la sesion abierta. */}
@@ -88,6 +90,7 @@ export default function RootLayout() {
         {fontsLoaded || fontError ? (
           <View style={{ flex: 1, backgroundColor: color.bg }}>
             <RootStack />
+            <BiometricLock />
             <ToastHost />
           </View>
         ) : (

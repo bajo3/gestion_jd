@@ -15,7 +15,7 @@ export function miJdWelcomeMessage(name: string, dni: string, code: string) {
   return [
     `¡Hola${first ? ` ${first}` : ""}! Gracias por elegir Jesús Díaz Automotores.`,
     "Te dejamos Mi JD, la app con la libreta de tu auto, recordatorios de service y contacto directo con nosotros.",
-    `1. Instalala desde acá: ${miJdActivationUrl(dni, code)}`,
+    `1. Descargala y abrila desde acá: ${miJdActivationUrl(dni, code)}`,
     `2. Ingresá con tu DNI y este código: ${code}`,
     "El código vence en 30 días.",
   ].join("\n");

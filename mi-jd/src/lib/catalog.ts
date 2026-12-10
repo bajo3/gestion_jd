@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { CATALOG_PRICE } from "./config";
+import { catalogPrice } from "./config";
 import { kmLabel, money } from "./format";
 import type { CatalogItem, Favorite } from "./types";
 
@@ -76,8 +76,9 @@ export function prices(item: CatalogItem): { main: string; mainLabel: string; se
   const cash = item.cash_price ? money(item.cash_price, item.currency) : "";
   const list = item.list_price ? money(item.list_price, item.currency) : "";
   if (!cash && !list) return { main: "Consultar precio", mainLabel: "" };
-  if (CATALOG_PRICE === "lista") return { main: list || cash, mainLabel: list ? "Precio de lista" : "Contado" };
-  if (CATALOG_PRICE === "contado") return { main: cash || list, mainLabel: cash ? "Contado" : "Precio de lista" };
+  const mode = catalogPrice();
+  if (mode === "lista") return { main: list || cash, mainLabel: list ? "Precio de lista" : "Contado" };
+  if (mode === "contado") return { main: cash || list, mainLabel: cash ? "Contado" : "Precio de lista" };
   if (cash && list && cash !== list) return { main: cash, mainLabel: "Contado", secondary: `Lista ${list}` };
   return { main: cash || list, mainLabel: cash ? "Contado" : "Precio de lista" };
 }

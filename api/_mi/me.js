@@ -1,5 +1,5 @@
 // GET /api/mi/me -> todo lo que la app necesita del cliente de la sesion.
-import { clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
+import { agencyConfig, clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
 
 const VEHICLE_FIELDS = [
   "id", "brand", "model", "license_plate", "year", "vin", "color", "kilometers", "exit_date",
@@ -20,11 +20,12 @@ async function clientRequests(clientId) {
 
 export default handler(["GET"], async (request) => {
   const { clientId } = await requireClient(request);
-  const [clients, vehicleIds, requests, favorites] = await Promise.all([
+  const [clients, vehicleIds, requests, favorites, config] = await Promise.all([
     db(`gestion_jd_clients?id=eq.${enc(clientId)}&select=id,nombre,dni,email,celular,telefono,fecha_nacimiento`),
     clientVehicleIds(clientId),
     clientRequests(clientId),
     db(`gestion_jd_favorites?client_id=eq.${enc(clientId)}&select=price_list_id,precio_al_guardar,created_at`),
+    agencyConfig(),
   ]);
 
   let vehicles = [];
@@ -58,5 +59,7 @@ export default handler(["GET"], async (request) => {
     })),
     requests: requests || [],
     favorites: favorites || [],
+    // WhatsApp, sucursales y reglas que la agencia edita en el CRM.
+    config,
   };
 });

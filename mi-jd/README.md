@@ -21,13 +21,16 @@ o en `EXPO_PUBLIC_AGENCIA_WHATSAPP`.
 
 ## APK para instalar sin tienda (Android)
 
-Necesita una cuenta gratis de Expo:
+El proyecto de Expo ya existe (`@bajo31/mi-jd`, el projectId está en `app.json`) y la clave de firma
+de Android la guarda Expo en esa cuenta. Para un APK nuevo:
 
 ```bash
-npx eas-cli@latest login
-npx eas-cli@latest init          # crea el proyecto y guarda el projectId en app.json (activa los push)
+npx eas-cli@latest login          # con la cuenta bajo31
 npx eas-cli@latest build -p android --profile preview
 ```
+
+Los avisos push en el APK necesitan además Firebase (FCM) cargado en Expo; sin eso la app anda
+igual, solo que sin notificaciones.
 
 Al terminar da un link para descargar el `.apk`. Ese link se puede poner en `ANDROID_URL` de
 `public/mi-jd.html` (la página a la que lleva el QR del CRM).

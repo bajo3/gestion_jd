@@ -54,12 +54,12 @@ function Done({ tipo }: { tipo: Tipo }) {
 }
 
 export default function NuevaConsulta() {
-  const params = useLocalSearchParams<{ tipo?: string; unidad?: string }>();
+  const params = useLocalSearchParams<{ tipo?: string; unidad?: string; mensaje?: string }>();
   const { me, vehicle, refresh } = useSession();
   const { width } = useWindowDimensions();
   const [tipo, setTipo] = useState<Tipo>(TYPES.some((t) => t.value === params.tipo) ? (params.tipo as Tipo) : "postventa");
   const [vehicleId, setVehicleId] = useState(vehicle?.id ?? "");
-  const [mensaje, setMensaje] = useState(params.unidad ? `Quiero entregarlo como parte de pago del ${params.unidad}.` : "");
+  const [mensaje, setMensaje] = useState(params.mensaje ?? (params.unidad ? `Quiero entregarlo como parte de pago del ${params.unidad}.` : ""));
   const [kilometros, setKilometros] = useState("");
   const [fotos, setFotos] = useState<(string | null)[]>(Array(FREE_SLOTS).fill(null));
   const [slot, setSlot] = useState<number | null>(null);

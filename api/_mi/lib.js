@@ -55,7 +55,9 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
-    throw new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
+    const err = new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
+    err.detail = detail;
+    throw err;
   }
   if (response.status === 204) return null;
   const textBody = await response.text();
@@ -167,12 +169,21 @@ function readToken(request) {
 export async function requireClient(request) {
   const session = readToken(request);
   if (!session) throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
-  const rows = await db(`gestion_jd_client_accounts?client_id=eq.${enc(session.c)}&select=client_id,session_version,activated_at,password_hash`);
+  // select=* y no la lista de columnas: blocked_at existe solo despues de la migracion 20261209e.
+  const rows = await db(`gestion_jd_client_accounts?client_id=eq.${enc(session.c)}&select=*`);
   const account = rows?.[0];
   if (!account || !account.activated_at || !account.password_hash || account.session_version !== session.v) {
     throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
   }
+  assertNotBlocked(account);
   return { clientId: session.c, account };
+}
+
+/** La agencia puede suspender el acceso desde el CRM (MI-JD > Clientes). */
+export function assertNotBlocked(account) {
+  if (account?.blocked_at) {
+    throw new HttpError(403, "Tu acceso a Mi JD esta suspendido. Comunicate con la agencia.");
+  }
 }
 
 // Bloqueo por intentos fallidos (DNI + codigo o DNI + contrasena).
@@ -205,6 +216,75 @@ export async function findAccountByDni(dni) {
   if (!clientId) return null;
   const accounts = await db(`gestion_jd_client_accounts?client_id=eq.${enc(clientId)}&select=*`);
   return accounts?.[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Catalogo
+
+/**
+ * Ids de las unidades marcadas como vendidas en la lista de precios ("Marcar como vendido" en el
+ * CRM escribe "Vendido" en control_mark). La vista del catalogo solo mira is_public, asi que se
+ * filtran aca para que una unidad vendida no siga apareciendo en la app.
+ */
+export async function soldUnitIds() {
+  const rows = await db("gestion_jd_lista_precios?control_mark=ilike.*vendid*&select=id");
+  return new Set((rows || []).map((row) => row.id));
+}
+
+// Configuracion de la agencia (CRM > MI-JD > Configuración) ----------------------------------
+
+/** Mismos valores por defecto que el CRM (src/types/miJd.ts) y la app (mi-jd/src/lib/rules.ts). */
+export const DEFAULT_CONFIG = Object.freeze({
+  whatsapp: "",
+  sucursales: [],
+  service_km: 10000,
+  service_meses: 12,
+  precio_catalogo: "ambos",
+  apk_url: "",
+});
+
+const PRICE_MODES = ["contado", "lista", "ambos"];
+
+function textLines(value) {
+  return Array.isArray(value) ? value.map((v) => String(v ?? "").trim()).filter(Boolean).slice(0, 20) : [];
+}
+
+/** Completa con los valores por defecto lo que falte o venga mal. */
+export function normalizeConfig(raw) {
+  const data = raw && typeof raw === "object" ? raw : {};
+  const positive = (value, fallback) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : fallback;
+  };
+  const sucursales = (Array.isArray(data.sucursales) ? data.sucursales : [])
+    .map((s) => (s && typeof s === "object" ? s : {}))
+    .map((s) => ({
+      nombre: String(s.nombre ?? "").trim(),
+      direccion: String(s.direccion ?? "").trim(),
+      mapa: /^https:\/\//i.test(String(s.mapa ?? "").trim()) ? String(s.mapa).trim() : "",
+      horarios: textLines(s.horarios),
+      telefonos: textLines(s.telefonos),
+    }))
+    .filter((s) => s.nombre || s.direccion)
+    .slice(0, 20);
+  return {
+    whatsapp: String(data.whatsapp ?? "").replace(/\D/g, ""),
+    sucursales,
+    service_km: positive(data.service_km, DEFAULT_CONFIG.service_km),
+    service_meses: positive(data.service_meses, DEFAULT_CONFIG.service_meses),
+    precio_catalogo: PRICE_MODES.includes(data.precio_catalogo) ? data.precio_catalogo : DEFAULT_CONFIG.precio_catalogo,
+    apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim().slice(0, 500) : "",
+  };
+}
+
+/** La configuracion guardada; si todavia no esta la tabla (migracion 20261209d), los valores por defecto. */
+export async function agencyConfig() {
+  try {
+    const rows = await db("gestion_jd_mi_config?id=eq.mi_jd&select=data");
+    return normalizeConfig(rows?.[0]?.data);
+  } catch {
+    return normalizeConfig({});
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -241,6 +321,18 @@ export async function uploadPhoto(clientId, dataUrl) {
     throw new HttpError(502, "No pudimos subir la foto. Proba de nuevo.");
   }
   return path;
+}
+
+/** Borra fotos subidas que quedaron sin solicitud (si fallo el alta). No tira error. */
+export async function removePhotos(paths) {
+  const list = (paths || []).filter(Boolean);
+  if (!list.length) return;
+  const { supabaseUrl } = getConfig();
+  await fetch(`${supabaseUrl}/storage/v1/object/${BUCKET}`, {
+    method: "DELETE",
+    headers: serviceHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ prefixes: list }),
+  }).catch((err) => console.error("[mi-jd] limpiar fotos", err));
 }
 
 /** Links firmados (1 hora) para paths del bucket. Devuelve { [path]: url }. */

@@ -578,3 +578,15 @@ export async function updatePriceListPhotos(id: string, photos: string[]) {
   const local = readLocalItems();
   saveLocalItems(local.map((item) => (item.id === id ? { ...item, photos, photoUrl: photos[0] ?? "" } : item)));
 }
+
+/** Muestra u oculta una unidad en el catalogo de Mi JD. No toca la planilla (no tiene esa columna). */
+export async function setPriceListItemPublic(id: string, isPublic: boolean) {
+  if (!supabase) throw new Error("Supabase no esta configurado.");
+  const { error } = await supabase
+    .from(PRICE_LIST_TABLE)
+    .update({ is_public: isPublic })
+    .eq("id", id)
+    .eq("app_source", APP_SOURCE);
+  if (error) throw new Error(error.message);
+  saveLocalItems(readLocalItems().map((item) => (item.id === id ? { ...item, isPublic } : item)));
+}

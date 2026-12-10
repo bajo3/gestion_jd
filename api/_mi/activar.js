@@ -1,7 +1,7 @@
 // POST /api/mi/activar { dni, code, password } -> { token }
 // Primer ingreso (o recuperacion): valida el codigo que genero la agencia y define la contrasena.
 import {
-  HttpError, activationHash, assertNotLocked, body, createSession, db, enc, findAccountByDni,
+  HttpError, activationHash, assertNotBlocked, assertNotLocked, body, createSession, db, enc, findAccountByDni,
   handler, hashPassword, registerFailure, text, validatePassword,
 } from "./lib.js";
 
@@ -22,6 +22,7 @@ export default handler(["POST"], async (request) => {
     await registerFailure(account);
     throw invalid;
   }
+  assertNotBlocked(account);
 
   const version = (account.session_version || 1) + 1;
   const now = new Date().toISOString();
