@@ -6,6 +6,8 @@ import { FileUploader } from "@/components/vehicles/FileUploader";
 import { VehicleFiles } from "@/components/vehicles/VehicleFiles";
 import { VehicleMissingSaleData } from "@/components/vehicles/MissingSaleDataAlert";
 import { VehicleSalePanel } from "@/components/vehicles/VehicleSalePanel";
+import { GuidedSalePanel } from "@/components/vehicles/GuidedSalePanel";
+import type { SaleProcess } from "@/types/saleProcess";
 import { VehicleTimeline } from "@/components/vehicles/VehicleTimeline";
 import { VehicleServiceBook } from "@/components/mijd/VehicleServiceBook";
 import { setDocumentVisibleToClient } from "@/services/miJdService";
@@ -34,6 +36,7 @@ export function VehicleDetailPage() {
   const [vehicle, setVehicle] = useState<Vehicle | null | undefined>(undefined);
   const [hasPostSaleAlert, setHasPostSaleAlert] = useState(false);
   const [showUploader, setShowUploader] = useState(false);
+  const [saleProcess, setSaleProcess] = useState<SaleProcess | null>(null);
   const filesRef = useRef<HTMLDivElement>(null);
 
   const refreshVehicle = useCallback(() => {
@@ -85,7 +88,11 @@ export function VehicleDetailPage() {
         <div className="space-y-6">
           <VehicleMissingSaleData vehicle={vehicle} />
           <VehicleDetail vehicle={vehicle} />
-          <VehicleSalePanel vehicle={vehicle} hasPostSaleAlert={hasPostSaleAlert} />
+          <GuidedSalePanel vehicle={vehicle} onProcessChange={setSaleProcess} />
+          {/* Con una venta guiada abierta, el checklist viejo sobra: los pasos ya llevan a cada pantalla. */}
+          {!saleProcess || saleProcess.status === "cancelada" ? (
+            <VehicleSalePanel vehicle={vehicle} hasPostSaleAlert={hasPostSaleAlert} />
+          ) : null}
           <div ref={filesRef} className="scroll-mt-24">
           <VehicleFiles
             files={vehicle.files}
