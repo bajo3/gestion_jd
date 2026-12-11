@@ -49,6 +49,9 @@ const VentasSeguimientosPage = lazy(() =>
 const VentasEnCursoPage = lazy(() =>
   import("@/pages/ventas/VentasEnCursoPage").then((m) => ({ default: m.VentasEnCursoPage })),
 );
+const OportunidadesPage = lazy(() =>
+  import("@/pages/OportunidadesPage").then((m) => ({ default: m.OportunidadesPage })),
+);
 const InfraccionesPage = lazy(() => import("@/pages/InfraccionesPage").then((m) => ({ default: m.InfraccionesPage })));
 const NotasVersionPage = lazy(() => import("@/pages/NotasVersionPage").then((m) => ({ default: m.NotasVersionPage })));
 const PendientesPage = lazy(() => import("@/pages/PendientesPage").then((m) => ({ default: m.PendientesPage })));
@@ -104,6 +107,7 @@ export function Router() {
           <Route path="/ventas/clientes/:id" element={<ClienteDetallePage />} />
           <Route path="/boletos" element={<BoletosPage />} />
           <Route path="/leads" element={<LeadsPage />} />
+          <Route path="/oportunidades" element={<OportunidadesPage />} />
           <Route path="/consultas" element={<ConsultasPage />} />
           {/* /mijd y no /mi-jd: /mi-jd.html (public/) es la pagina de activacion para clientes. */}
           <Route path="/mijd" element={<MiJdPage />} />

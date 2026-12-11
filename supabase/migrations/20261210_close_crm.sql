@@ -36,6 +36,9 @@ begin
     -- Venta guiada (20261211)
     'gestion_jd_sale_processes',
     'gestion_jd_crm_config',
+    -- Oportunidades y tareas (20261211b)
+    'gestion_jd_opportunities',
+    'gestion_jd_tasks',
     -- Mi JD (la app usa la service role; el CRM, el token)
     'gestion_jd_service_records',
     'gestion_jd_client_requests',

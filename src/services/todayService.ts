@@ -11,13 +11,32 @@ import { commercialAlertTypeLabel, type CommercialAlert } from "@/types/commerci
 import type { Client } from "@/types/clients";
 import type { PriceListItem } from "@/types/priceList";
 import { localIsoDate } from "@/lib/utils";
+import { saleProgress } from "@/lib/saleProcess";
+import { TASK_KIND_LABELS } from "@/lib/pipeline";
+import { listCrmTasks, listOpportunities } from "@/services/crmService";
+import { listSaleProcesses } from "@/services/saleProcessService";
+import type { Vehicle } from "@/types/vehicles";
+import type { CrmTask, Opportunity } from "@/types/crm";
+import type { SaleProcess } from "@/types/saleProcess";
+
+/** Una venta guiada sin movimiento en estos dias aparece en Hoy. */
+const SALE_STALE_DAYS = 3;
 
 /**
  * "Que hago hoy": junta en una sola lista, ya ordenada, lo que hoy esta repartido entre
  * Leads, Seguimientos, Clientes, Ventas, Presupuestos y Pendientes. Cada tarea trae listo el mensaje
  * de WhatsApp y a donde ir para resolverla.
  */
-export type TodayTaskKind = "lead" | "request" | "birthday" | "followup" | "quote" | "missing_sale" | "pending";
+export type TodayTaskKind =
+  | "task"
+  | "lead"
+  | "request"
+  | "birthday"
+  | "followup"
+  | "sale_step"
+  | "quote"
+  | "missing_sale"
+  | "pending";
 
 export type TodayTask = {
   id: string;
@@ -34,6 +53,8 @@ export type TodayTask = {
 };
 
 export const TODAY_KIND_LABELS: Record<TodayTaskKind, string> = {
+  task: "Tareas agendadas",
+  sale_step: "Ventas frenadas",
   lead: "Leads sin contestar",
   request: "Encargos con stock",
   birthday: "Cumpleaños",
@@ -214,15 +235,68 @@ export function birthdayTasks(clients: Client[], today = localToday()): TodayTas
 
 /** Arma la lista del dia. Si alguna fuente falla, el resto se muestra igual. */
 export async function loadTodayTasks(): Promise<TodayTask[]> {
-  const [leads, alerts, vehicles, quotes, pendings, priceItems, clients] = await Promise.all([
+  const [leads, alerts, vehicles, quotes, pendings, priceItems, clients, crmTasks, opportunities, saleProcesses] = await Promise.all([
     listAssistantLeads().catch(() => []),
     listCommercialAlerts().catch(() => []),
-    listVehicles().catch(() => []),
+    listVehicles().catch((): Vehicle[] => []),
     listOpenQuotes().catch(() => []),
     listPendingItems().catch(() => []),
     listPriceListItems().catch(() => []),
     listClients().catch(() => []),
+    listCrmTasks().then((result) => result.items).catch((): CrmTask[] => []),
+    listOpportunities().then((result) => result.items).catch((): Opportunity[] => []),
+    listSaleProcesses().catch((): SaleProcess[] => []),
   ]);
+
+  const todayIso = today();
+  const opportunitiesById = new Map(opportunities.map((item) => [item.id, item]));
+  const scheduledTasks: TodayTask[] = crmTasks
+    .filter((task) => !task.doneAt && task.dueDate && task.dueDate <= todayIso)
+    .map((task) => {
+      const opportunity = task.opportunityId ? opportunitiesById.get(task.opportunityId) : undefined;
+      const late = daysSince(`${task.dueDate}T00:00:00`);
+      return {
+        id: `task-${task.id}`,
+        kind: "task" as const,
+        title: task.title,
+        detail: [
+          TASK_KIND_LABELS[task.kind],
+          opportunity ? opportunity.name || opportunity.phone : "",
+          late > 0 ? `vencida ${ago(late)}` : "para hoy",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        // Lo que el vendedor agendo a proposito va arriba de todo.
+        priority: 500 + Math.min(late, 30),
+        phone: opportunity?.phone || undefined,
+        message: opportunity?.phone ? `Hola ${firstName(opportunity.name)}! Te escribo de Jesús Díaz Automotores.`.replace("Hola !", "Hola!") : undefined,
+        link: { to: opportunity ? "/oportunidades" : "/oportunidades?tab=tareas", label: "Abrir oportunidades" },
+        sourceId: task.id,
+      };
+    });
+
+  const vehiclesById = new Map<string, Vehicle>(vehicles.map((vehicle) => [vehicle.id, vehicle]));
+  const saleTasks: TodayTask[] = saleProcesses
+    .filter((process) => process.status === "en_curso" && daysSince(process.updatedAt) >= SALE_STALE_DAYS)
+    .map((process) => {
+      const vehicle = vehiclesById.get(process.vehicleId);
+      const progress = saleProgress(process);
+      const days = daysSince(process.updatedAt);
+      return {
+        id: `sale-${process.id}-${progress.nextStep?.key ?? "cierre"}`,
+        kind: "sale_step" as const,
+        title: vehicle ? [vehicle.brand, vehicle.model, vehicle.licensePlate].filter(Boolean).join(" ") : "Venta en curso",
+        detail: [
+          progress.nextStep ? `Falta: ${progress.nextStep.label}` : "Lista para cerrar",
+          vehicle?.buyerName ?? "",
+          `sin movimiento ${ago(days)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        priority: 250 + Math.min(days, 30),
+        link: { to: `/autos/${process.vehicleId}`, label: "Seguir la venta" },
+      };
+    });
 
   const quoteTasks: TodayTask[] = quotes
     .map((quote) => ({ quote, days: daysSince(quote.document.updatedAt) }))
@@ -269,6 +343,8 @@ export async function loadTodayTasks(): Promise<TodayTask[]> {
     }));
 
   return [
+    ...scheduledTasks,
+    ...saleTasks,
     ...leadTasks(leads, priceItems),
     ...requestTasks(leads, priceItems),
     ...birthdayTasks(clients),

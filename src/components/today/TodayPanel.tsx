@@ -7,9 +7,12 @@ import { cn } from "@/lib/utils";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
 import { markCommercialAlertContacted } from "@/services/commercialAlertsService";
 import { markLeadContacted } from "@/services/leadsService";
+import { completeCrmTaskById } from "@/services/crmService";
 import { loadTodayTasks, TODAY_KIND_LABELS, type TodayTask, type TodayTaskKind } from "@/services/todayService";
 
 const KIND_STYLES: Record<TodayTaskKind, string> = {
+  task: "border-blue-200 bg-blue-50 text-blue-700",
+  sale_step: "border-violet-200 bg-violet-50 text-violet-700",
   lead: "border-rose-200 bg-rose-50 text-rose-700",
   request: "border-emerald-200 bg-emerald-50 text-emerald-700",
   birthday: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700",
@@ -20,6 +23,8 @@ const KIND_STYLES: Record<TodayTaskKind, string> = {
 };
 
 const KIND_SHORT: Record<TodayTaskKind, string> = {
+  task: "Tarea",
+  sale_step: "Venta",
   lead: "Lead",
   request: "Encargo",
   birthday: "Cumpleaños",
@@ -29,7 +34,7 @@ const KIND_SHORT: Record<TodayTaskKind, string> = {
   pending: "Pendiente",
 };
 
-const KIND_ORDER: TodayTaskKind[] = ["lead", "request", "birthday", "followup", "quote", "missing_sale", "pending"];
+const KIND_ORDER: TodayTaskKind[] = ["task", "sale_step", "lead", "request", "birthday", "followup", "quote", "missing_sale", "pending"];
 const COLLAPSED_COUNT = 6;
 const DISMISSED_KEY = "gestion_jd_today_dismissed";
 
@@ -102,9 +107,11 @@ export function TodayPanel() {
     setBusyId(task.id);
     try {
       const ok =
-        task.kind === "lead"
-          ? await markLeadContacted(task.sourceId)
-          : Boolean(await markCommercialAlertContacted(task.sourceId));
+        task.kind === "task"
+          ? await completeCrmTaskById(task.sourceId)
+          : task.kind === "lead"
+            ? await markLeadContacted(task.sourceId)
+            : Boolean(await markCommercialAlertContacted(task.sourceId));
       if (ok) setTasks((current) => current.filter((item) => item.id !== task.id));
     } finally {
       setBusyId(null);
@@ -167,7 +174,7 @@ export function TodayPanel() {
           <ul className="divide-y divide-slate-100">
             {visible.map((task) => {
               const canWhatsApp = Boolean(task.phone && task.message);
-              const canMarkDone = Boolean(task.sourceId) && (task.kind === "lead" || task.kind === "followup");
+              const canMarkDone = Boolean(task.sourceId) && (task.kind === "task" || task.kind === "lead" || task.kind === "followup");
               return (
                 <li key={task.id} className="flex flex-col gap-3 py-3 lg:flex-row lg:items-center lg:justify-between">
                   <div className="min-w-0">
@@ -209,7 +216,7 @@ export function TodayPanel() {
                         ) : (
                           <Check className="mr-1.5 h-3.5 w-3.5" />
                         )}
-                        Ya le escribí
+                        {task.kind === "task" ? "Hecha" : "Ya le escribí"}
                       </Button>
                     ) : null}
                     {task.kind === "birthday" ? (

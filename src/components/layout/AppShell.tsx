@@ -22,6 +22,7 @@ import {
   Users,
   X,
   ListChecks,
+  KanbanSquare,
 } from "lucide-react";
 import { logout } from "@/lib/auth";
 import { useInstallApp } from "@/lib/installPrompt";
@@ -40,9 +41,10 @@ const SIDEBAR_KEY = "jd-sidebar-collapsed";
 
 const navigation = [
   { to: "/", label: "Inicio", icon: Home },
+  { to: "/oportunidades", label: "Oportunidades", icon: KanbanSquare },
+  { to: "/ventas/en-curso", label: "Ventas en curso", icon: ListChecks },
   { to: "/autos", label: "Historial de Autos", icon: CarFront },
   { to: "/ventas", label: "Ventas", icon: FileSpreadsheet },
-  { to: "/ventas/en-curso", label: "Ventas en curso", icon: ListChecks },
   { to: "/ventas/seguimientos", label: "Seguimientos", icon: ClipboardList },
   { to: "/ventas/documentos", label: "Documentos", icon: FileText },
   { to: "/boletos", label: "Cargar boletos", icon: ScanText },
