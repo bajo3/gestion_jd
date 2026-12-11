@@ -45,7 +45,8 @@ function serviceHeaders(extra = {}) {
 }
 
 /** PostgREST con la service role. */
-export async function db(path, { method = "GET", body, prefer } = {}) {
+// quiet(err): devuelve true para un error esperado que el que llama maneja (no se loguea como error).
+export async function db(path, { method = "GET", body, prefer, quiet } = {}) {
   const { supabaseUrl } = getConfig();
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     method,
@@ -54,9 +55,11 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
     const err = new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
     err.detail = detail;
+    if (!quiet?.(err)) {
+      console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
+    }
     throw err;
   }
   if (response.status === 204) return null;

@@ -94,6 +94,11 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === "GET") return json(rows.filter((r) => match(r, params)));
   if (method === "PATCH") {
     const patch = JSON.parse(init.body);
+    // Base sin la migracion 20261209f: PostgREST no conoce la columna aviso_hash.
+    if (table === "gestion_jd_client_requests" && globalThis.__sinAvisoHash && "aviso_hash" in patch) {
+      globalThis.__patchesAvisoHash = (globalThis.__patchesAvisoHash ?? 0) + 1;
+      return json({ code: "PGRST204", details: null, hint: null, message: "Could not find the 'aviso_hash' column of 'gestion_jd_client_requests' in the schema cache" }, 400);
+    }
     const hit = rows.filter((r) => match(r, params));
     hit.forEach((r) => Object.assign(r, patch));
     if (String(init.headers?.Prefer ?? "").includes("representation")) return json(hit);
@@ -321,6 +326,30 @@ test("el aviso de respuesta sale una sola vez por respuesta", async () => {
   tables.gestion_jd_client_requests[0].respuesta = "Cambiamos el turno al martes.";
   const changed = await call("aviso", { body: { request_id: "r1" } });
   assert.notEqual(changed.already, true);
+});
+
+test("sin la columna aviso_hash el aviso sale igual, sin loguear error ni reintentar el PATCH", async () => {
+  const { resetAvisoHashCheck } = await import("../api/_mi/aviso.js");
+  resetAvisoHashCheck();
+  globalThis.__sinAvisoHash = true;
+  globalThis.__patchesAvisoHash = 0;
+  const errores = [];
+  const original = console.error;
+  console.error = (...args) => errores.push(args.join(" "));
+  try {
+    tables.gestion_jd_client_requests.push({ id: "r2", client_id: CLIENT, tipo: "postventa", estado: "en_curso", respuesta: "Listo.", updated_at: new Date().toISOString() });
+    const first = await call("aviso", { body: { request_id: "r2" } });
+    assert.equal(first.status, 200);
+    assert.notEqual(first.already, true);
+    const second = await call("aviso", { body: { request_id: "r2" } });
+    assert.equal(second.status, 200);
+    assert.equal(globalThis.__patchesAvisoHash, 1);
+    assert.deepEqual(errores.filter((e) => e.includes("aviso_hash")), []);
+  } finally {
+    console.error = original;
+    globalThis.__sinAvisoHash = false;
+    resetAvisoHashCheck();
+  }
 });
 
 test("la pagina de activacion recibe el link de descarga (solo https)", async () => {

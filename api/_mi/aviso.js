@@ -4,8 +4,18 @@
 // que tiene respuesta, con un texto fijo, dentro de los 10 minutos y UNA vez por respuesta:
 // aviso_hash guarda la huella de la ultima respuesta avisada (migracion 20261209f) y se marca
 // antes de mandar, con un PATCH condicional, asi dos llamadas a la vez no mandan dos pushes.
+// Sin esa migracion el aviso sale igual (como antes), sin loguear error y sin reintentar el PATCH
+// en cada llamada: se vuelve a probar cada 10 minutos por si la columna ya se agrego.
 import { createHash } from "node:crypto";
-import { HttpError, body, db, enc, handler, sendPush, text } from "./lib.js";
+import { HttpError, body, db, enc, handler, isMissingSchema, sendPush, text } from "./lib.js";
+
+const RETRY_MS = 10 * 60000;
+let sinColumnaHasta = 0;
+const faltaColumna = (err) => isMissingSchema(err) && /aviso_hash/.test(String(err?.detail ?? ""));
+
+export function resetAvisoHashCheck() {
+  sinColumnaHasta = 0;
+}
 
 const LABELS = {
   postventa: "tu consulta",
@@ -31,16 +41,19 @@ export default handler(["POST"], async (request) => {
   if (!row || !row.respuesta) throw new HttpError(404, "La solicitud no tiene respuesta.");
   if (Date.now() - new Date(row.updated_at).getTime() > 10 * 60000) return { sent: 0 };
   const hash = createHash("sha256").update(`${row.id}:${row.respuesta}`).digest("hex").slice(0, 32);
-  try {
-    const claimed = await db(`gestion_jd_client_requests?id=eq.${enc(id)}&or=(aviso_hash.is.null,aviso_hash.neq.${hash})`, {
-      method: "PATCH",
-      prefer: "return=representation",
-      body: { aviso_hash: hash },
-    });
-    if (!claimed?.length) return { sent: 0, already: true };
-  } catch (err) {
-    // Sin la columna (migracion 20261209f sin aplicar) se avisa igual, como antes.
-    if (!/aviso_hash/.test(String(err?.detail ?? ""))) throw err;
+  if (Date.now() >= sinColumnaHasta) {
+    try {
+      const claimed = await db(`gestion_jd_client_requests?id=eq.${enc(id)}&or=(aviso_hash.is.null,aviso_hash.neq.${hash})`, {
+        method: "PATCH",
+        prefer: "return=representation",
+        body: { aviso_hash: hash },
+        quiet: faltaColumna,
+      });
+      if (!claimed?.length) return { sent: 0, already: true };
+    } catch (err) {
+      if (!faltaColumna(err)) throw err;
+      sinColumnaHasta = Date.now() + RETRY_MS;
+    }
   }
   const sent = await sendPush(row.client_id, {
     title: "Jesús Díaz Automotores",
