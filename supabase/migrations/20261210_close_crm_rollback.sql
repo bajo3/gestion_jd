@@ -6,7 +6,7 @@ declare
   t text;
   p record;
 begin
-  foreach t in array array['gestion_jd_service_records', 'gestion_jd_client_requests', 'gestion_jd_favorites', 'gestion_jd_mi_config'] loop
+  foreach t in array array['gestion_jd_service_records', 'gestion_jd_client_requests', 'gestion_jd_favorites', 'gestion_jd_mi_config', 'gestion_jd_sale_processes', 'gestion_jd_crm_config'] loop
     if to_regclass('public.' || t) is null then
       continue;
     end if;

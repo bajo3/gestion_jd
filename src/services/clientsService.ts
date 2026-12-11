@@ -6,6 +6,7 @@ import { syncCommercialAlertsForVehicle } from "@/services/commercialAlertsServi
 import type { Client, ClientDocument, ClientOperation, DocumentType, FinalizedSale } from "@/types/clients";
 import type { DateroFormValues } from "@/types/forms";
 import { toShared, type SharedData } from "@/lib/sharedData";
+import { ensureSaleProcess } from "@/services/saleProcessService";
 
 const CLIENTS_KEY = "gestion-jd-clients";
 const OPERATIONS_KEY = "gestion-jd-client-operations";
@@ -240,7 +241,10 @@ export async function finalizeSaleAtomic(input: {
   creditTotalInstallments?: number | null;
   creditDueDay?: number | null;
 }) {
-  if (!isSupabaseConfigured || !supabase) return { mode: "offline" as const };
+  if (!isSupabaseConfigured || !supabase) {
+    await ensureSaleProcess({ vehicleId: input.vehicleId, operationId: input.operationId });
+    return { mode: "offline" as const };
+  }
   const { error } = await supabase.rpc("gestion_jd_finalize_sale", {
     p_operation_id: input.operationId,
     p_vehicle_id: input.vehicleId,
@@ -257,6 +261,17 @@ export async function finalizeSaleAtomic(input: {
   if (error) throw new Error(`No se pudo finalizar la venta: ${error.message}`);
   const updatedVehicle = await getVehicleById(input.vehicleId);
   if (updatedVehicle) await syncCommercialAlertsForVehicle(updatedVehicle);
+  // La venta guiada arranca (o se completa con el cliente) cuando se registra la venta.
+  const { data: operationRow } = await supabase
+    .from("gestion_jd_operations")
+    .select("client_id")
+    .eq("id", input.operationId)
+    .maybeSingle();
+  await ensureSaleProcess({
+    vehicleId: input.vehicleId,
+    operationId: input.operationId,
+    clientId: (operationRow as { client_id?: string } | null)?.client_id ?? null,
+  });
   return { mode: "remote" as const };
 }
 

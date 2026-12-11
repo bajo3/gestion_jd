@@ -21,6 +21,7 @@ import {
   Smartphone,
   Users,
   X,
+  ListChecks,
 } from "lucide-react";
 import { logout } from "@/lib/auth";
 import { useInstallApp } from "@/lib/installPrompt";
@@ -41,6 +42,7 @@ const navigation = [
   { to: "/", label: "Inicio", icon: Home },
   { to: "/autos", label: "Historial de Autos", icon: CarFront },
   { to: "/ventas", label: "Ventas", icon: FileSpreadsheet },
+  { to: "/ventas/en-curso", label: "Ventas en curso", icon: ListChecks },
   { to: "/ventas/seguimientos", label: "Seguimientos", icon: ClipboardList },
   { to: "/ventas/documentos", label: "Documentos", icon: FileText },
   { to: "/boletos", label: "Cargar boletos", icon: ScanText },
@@ -61,6 +63,10 @@ function isNavigationItemActive(pathname: string, to: string) {
   if (to === "/") return pathname === "/";
 
   if (to === "/ventas") {
+    // Las secciones de Ventas que tienen su propio item en el menu se marcan solas.
+    if (isPathInSection(pathname, ["/ventas/en-curso", "/ventas/seguimientos", "/ventas/documentos", "/ventas/clientes"])) {
+      return false;
+    }
     return isPathInSection(pathname, [
       "/ventas",
       "/ventas/seguimientos",

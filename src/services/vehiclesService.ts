@@ -4,6 +4,7 @@ import { syncCommercialAlertsForVehicle } from "@/services/commercialAlertsServi
 import { logVehicleEvent, recordVehicleChanges, vehicleFromEventSource } from "@/services/vehicleEventsService";
 import { isSupabaseConfigured, supabase } from "@/services/supabaseClient";
 import type { Vehicle, VehicleFile, VehicleInput } from "@/types/vehicles";
+import { ensureSaleProcess } from "@/services/saleProcessService";
 
 const STORAGE_KEY = "gestion-jd-vehicles";
 const APP_SOURCE = "gestion_jd";
@@ -214,6 +215,10 @@ export async function updateVehicle(id: string, input: VehicleInput) {
   });
 
   await syncCommercialAlertsForVehicle(updatedVehicle);
+  // Reservar el auto abre la venta guiada (el primer paso es la seña).
+  if (input.status === "reservado" && currentVehicle?.status !== "reservado") {
+    await ensureSaleProcess({ vehicleId: id });
+  }
   return updatedVehicle;
 }
 

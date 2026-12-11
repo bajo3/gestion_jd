@@ -46,6 +46,9 @@ const VentasDocumentosPage = lazy(() =>
 const VentasSeguimientosPage = lazy(() =>
   import("@/pages/ventas/VentasSeguimientosPage").then((m) => ({ default: m.VentasSeguimientosPage })),
 );
+const VentasEnCursoPage = lazy(() =>
+  import("@/pages/ventas/VentasEnCursoPage").then((m) => ({ default: m.VentasEnCursoPage })),
+);
 const InfraccionesPage = lazy(() => import("@/pages/InfraccionesPage").then((m) => ({ default: m.InfraccionesPage })));
 const NotasVersionPage = lazy(() => import("@/pages/NotasVersionPage").then((m) => ({ default: m.NotasVersionPage })));
 const PendientesPage = lazy(() => import("@/pages/PendientesPage").then((m) => ({ default: m.PendientesPage })));
@@ -94,6 +97,7 @@ export function Router() {
           <Route path="/autos/:id" element={<VehicleDetailPage />} />
           <Route path="/autos/:id/editar" element={<VehicleEditPage />} />
           <Route path="/ventas" element={<VentasDashboardPage />} />
+          <Route path="/ventas/en-curso" element={<VentasEnCursoPage />} />
           <Route path="/ventas/seguimientos" element={<VentasSeguimientosPage />} />
           <Route path="/ventas/documentos" element={<VentasDocumentosPage />} />
           <Route path="/ventas/clientes" element={<ClientesPage />} />
