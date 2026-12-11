@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Activity, CarFront, CheckCircle2, ChevronRight, Heart, ImageOff, Inbox, Loader2, NotebookPen, PartyPopper, Settings, Smartphone, Store, Users, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, CarFront, CheckCircle2, ChevronRight, Heart, ImageOff, Inbox, Loader2, NotebookPen, PartyPopper, Settings, Smartphone, Store, Users, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { AutosTab } from "@/components/mijd/AutosTab";
 import { CatalogoTab } from "@/components/mijd/CatalogoTab";
 import { ClientesTab } from "@/components/mijd/ClientesTab";
 import { ConfigTab } from "@/components/mijd/ConfigTab";
 import { SolicitudesTab } from "@/components/mijd/SolicitudesTab";
+import { UsoTab } from "@/components/mijd/UsoTab";
 import { cn } from "@/lib/utils";
 import { REQUEST_META, requestSubject, timeAgo } from "@/components/mijd/requestMeta";
 import { getMiJdFeed, getMiJdSummary, type MiJdFeedEntry, type MiJdSummary } from "@/services/miJdService";
@@ -18,6 +19,7 @@ const TABS = [
   { id: "solicitudes", label: "Solicitudes", icon: Inbox },
   { id: "catalogo", label: "Catálogo", icon: Store },
   { id: "autos", label: "Autos", icon: CarFront },
+  { id: "uso", label: "Uso de la app", icon: BarChart3 },
   { id: "configuracion", label: "Configuración", icon: Settings },
 ] as const;
 
@@ -246,7 +248,7 @@ export function MiJdPage() {
           >
             <Icon className="h-4 w-4" />
             {label}
-            {badge(id) ? <span className="rounded-full bg-[#ff0a8a] px-2 py-0.5 text-[11px] font-bold text-white">{badge(id)}</span> : null}
+            {badge(id) ? <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-bold text-white">{badge(id)}</span> : null}
           </button>
         ))}
       </div>
@@ -255,6 +257,7 @@ export function MiJdPage() {
       {tab === "solicitudes" ? <SolicitudesTab onChange={refreshSummary} /> : null}
       {tab === "catalogo" ? <CatalogoTab onChange={refreshSummary} /> : null}
       {tab === "autos" ? <AutosTab /> : null}
+      {tab === "uso" ? <UsoTab /> : null}
       {tab === "configuracion" ? <ConfigTab /> : null}
     </div>
   );

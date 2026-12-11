@@ -32,7 +32,7 @@ const ALERT_TYPE_LABELS = {
 const SERVICE_RULE = { km: 10000, months: 12 };
 const SERVICE_NOTICE_DAYS = 15;
 const KM_UPDATE_DAYS = 90;
-const REQUEST_TYPE_LABELS = { postventa: "postventa", reclamo: "reclamo", tasacion: "tasación", consulta_unidad: "consulta por unidad", consignacion: "consignación" };
+const REQUEST_TYPE_LABELS = { postventa: "postventa", reclamo: "reclamo", tasacion: "tasación", consulta_unidad: "consulta por unidad", consignacion: "consignación", problema: "problema con la app" };
 
 function getConfig() {
   return {
@@ -432,6 +432,17 @@ export async function runDailyRoutine(options = {}) {
     createdAlerts,
   };
 
+  // Avisos de Mi JD a los clientes: bajas de precio de favoritos y búsquedas guardadas.
+  let miJd = null;
+  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    try {
+      const { runMiJdNotices } = await import("./_mi/avisos.js");
+      miJd = await runMiJdNotices({ dryRun });
+    } catch (error) {
+      errors.push(`avisos Mi JD: ${error instanceof Error ? error.message : "error"}`);
+    }
+  }
+
   const message = buildMessage(summary, appUrl);
 
   // 3. Aviso al celular.
@@ -452,6 +463,7 @@ export async function runDailyRoutine(options = {}) {
       alertsCreated: createdAlerts,
     },
     delivery,
+    miJd,
     message,
     errors,
   };

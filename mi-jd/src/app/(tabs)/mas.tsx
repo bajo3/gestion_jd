@@ -66,6 +66,7 @@ export default function Cuenta() {
   const biometric = useBiometricSetting();
   const client = me?.client;
   const favorites = me?.favorites.length ?? 0;
+  const searches = me?.busquedas?.length ?? 0;
   const contact = [client?.celular || client?.telefono, client?.email].filter(Boolean).join(" · ");
 
   return (
@@ -96,6 +97,7 @@ export default function Cuenta() {
         <ListGroup>
           <ListRow icon="notifications-outline" title="Recordatorios" subtitle="Service, VTV, cuotas" onPress={() => router.push("/recordatorios")} />
           <ListRow icon="heart-outline" title="Favoritos" value={favorites ? String(favorites) : undefined} onPress={() => router.push("/favoritos")} />
+          <ListRow icon="notifications-circle-outline" title="Búsquedas guardadas" subtitle="Te avisamos cuando entra un auto así" value={searches ? String(searches) : undefined} onPress={() => router.push("/busquedas")} />
           <ListRow icon="chatbubbles-outline" title="Mis consultas" value={unread.length ? `${unread.length} ${unread.length === 1 ? "nueva" : "nuevas"}` : undefined} onPress={() => router.navigate("/(tabs)/consultas")} />
         </ListGroup>
       </Section>
@@ -108,6 +110,12 @@ export default function Cuenta() {
           ) : null}
           <ListRow icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
           <ListRow icon="storefront-outline" title="Dejar mi auto en consignación" subtitle="Lo publicamos en el catálogo" onPress={() => router.push("/consignar")} />
+        </ListGroup>
+      </Section>
+
+      <Section title="Mi JD está en beta">
+        <ListGroup>
+          <ListRow icon="bug-outline" iconTone="accent" title="Reportar un problema" subtitle="Si algo no anda o se ve raro, contanos" onPress={() => router.push("/reportar")} />
         </ListGroup>
       </Section>
 
@@ -138,7 +146,7 @@ export default function Cuenta() {
 
       <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
         <Image source={require("../../../assets/logo-dark.png")} style={{ width: 120, height: 35, opacity: 0.85 }} resizeMode="contain" accessibilityLabel={AGENCIA.nombre} />
-        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""}</T>
+        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""} · beta</T>
       </View>
     </Screen>
   );

@@ -1,16 +1,35 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { brandLabel, SORT_LABELS, sortCatalog, useCatalog, type SortKey } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
+import { searchLabel, useSavedSearches } from "@/lib/searches";
+import { track } from "@/lib/track";
 import { CatalogCard } from "@/components/CatalogCard";
-import { Chip, ChipRow, EmptyState, IconButton, Notice, Row, SearchField, Sheet, SheetOption, Skeleton, T } from "@/components/ui";
+import { Button, Chip, ChipRow, EmptyState, IconButton, Notice, Row, SearchField, Sheet, SheetOption, Skeleton, T } from "@/components/ui";
 import { BrandMark, FadeIn } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 
 function normalize(value: string) {
   return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+/** "Avisame cuando entre": aparece al buscar, así el cliente no tiene que volver a mirar. */
+function SaveSearch({ texto, marca }: { texto: string; marca: string }) {
+  const { isSaved, save } = useSavedSearches();
+  const saved = isSaved(texto, marca);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, paddingLeft: space.lg, borderRadius: radius.lg, backgroundColor: color.surface }}>
+      <Ionicons name={saved ? "notifications" : "notifications-outline"} size={20} color={saved ? color.success : color.accent} />
+      <View style={{ flex: 1 }}>
+        <T variant="label">{saved ? "Te avisamos cuando entre" : "¿Querés que te avisemos?"}</T>
+        <T variant="caption" tone="muted" numberOfLines={1}>{saved ? `Búsqueda guardada: ${searchLabel({ texto, marca })}` : `Cuando entre "${searchLabel({ texto, marca })}"`}</T>
+      </View>
+      {saved ? null : <Button size="md" variant="secondary" title="Avisame" onPress={() => void save(texto, marca)} />}
+    </View>
+  );
 }
 
 function CardSkeleton() {
@@ -30,6 +49,21 @@ export default function Catalogo() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey>("recomendados");
   const [sorting, setSorting] = useState(false);
+  const params = useLocalSearchParams<{ q?: string; marca?: string }>();
+
+  // Desde un aviso de búsqueda guardada: abre el catálogo con esa búsqueda.
+  useEffect(() => {
+    if (params.q !== undefined) setQuery(String(params.q));
+    if (params.marca !== undefined) setBrand(String(params.marca));
+  }, [params.q, params.marca]);
+
+  // Qué buscan los clientes (CRM > MI-JD > Uso): solo búsquedas que se quedaron un rato.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 3) return;
+    const id = setTimeout(() => track("busqueda", [brand, q].filter(Boolean).join(" ").toLowerCase()), 1500);
+    return () => clearTimeout(id);
+  }, [query, brand]);
 
   const brands = useMemo(() => [...new Set(items.map((i) => i.brand).filter(Boolean))].sort(), [items]);
   const visible = useMemo(() => {
@@ -88,6 +122,7 @@ export default function Catalogo() {
         </T>
         <Chip icon="swap-vertical" label={SORT_LABELS[sort]} onPress={() => setSorting(true)} />
       </Row>
+      {filtering && !loading && (query.trim().length >= 2 || brand) ? <SaveSearch texto={query.trim()} marca={brand} /> : null}
       <Notice>{error}</Notice>
     </View>
   );
@@ -116,7 +151,7 @@ export default function Catalogo() {
             <EmptyState
               icon="search-outline"
               title="No hay unidades con esa búsqueda"
-              text="Probá con otra marca o menos palabras."
+              text="Probá con otra marca o menos palabras. O tocá Avisame y te avisamos apenas entre."
               action="Limpiar filtros"
               onAction={() => {
                 setBrand("");

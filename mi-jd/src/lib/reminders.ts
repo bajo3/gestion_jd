@@ -1,5 +1,6 @@
 import { KM_UPDATE_DAYS, REMINDER_WINDOW, SERVICE_RULE } from "./rules.ts";
 import type { Vehicle } from "./types.ts";
+import { km, miles } from "./format.ts";
 
 export type Reminder = {
   id: string;
@@ -52,7 +53,7 @@ export function remindersFor(vehicle: Vehicle): Reminder[] {
     const overdue = days < 0 || (kmLeft !== null && kmLeft <= 0);
     const soon = days <= REMINDER_WINDOW.days || (kmLeft !== null && kmLeft <= REMINDER_WINDOW.km);
     const parts = [`antes del ${service.dueDate.split("-").reverse().join("/")}`];
-    if (service.dueKm !== null) parts.push(`o a los ${service.dueKm.toLocaleString("es-AR")} km`);
+    if (service.dueKm !== null) parts.push(`o a los ${km(service.dueKm)}`);
     out.push({
       id: `${vehicle.id}-service`,
       vehicleId: vehicle.id,
@@ -127,7 +128,7 @@ export type ServiceStatus = {
 };
 
 function plural(n: number, one: string, many: string) {
-  return `${n.toLocaleString("es-AR")} ${n === 1 ? one : many}`;
+  return `${miles(n)} ${n === 1 ? one : many}`;
 }
 
 /** Estado del proximo service para la barra de progreso. */

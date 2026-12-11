@@ -37,7 +37,10 @@ begin
     'gestion_jd_service_records',
     'gestion_jd_client_requests',
     'gestion_jd_favorites',
-    'gestion_jd_mi_config'
+    'gestion_jd_mi_config',
+    'gestion_jd_saved_searches',
+    'gestion_jd_app_errors',
+    'gestion_jd_app_events'
   ]
   loop
     if to_regclass('public.' || t) is null then

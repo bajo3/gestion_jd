@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { haptic } from "@/lib/haptics";
-import { Button, Field, Notice, Screen, T } from "@/components/ui";
+import { Button, Field, NumberField, Notice, Screen, T } from "@/components/ui";
 import { BrandMark, FadeIn } from "@/components/motion";
 import { color, space } from "@/theme";
 
@@ -54,15 +54,14 @@ export default function Ingresar() {
         </View>
 
         <FadeIn delay={220} style={{ gap: space.lg }}>
-          <Field
+          <NumberField
             label="DNI"
-            keyboardType="number-pad"
             value={dni}
-            onChangeText={(t) => setDni(t.replace(/\D/g, ""))}
+            onChangeValue={setDni}
             autoComplete="username"
             returnKeyType="next"
             onSubmitEditing={() => passwordRef.current?.focus()}
-            placeholder="Sin puntos"
+            placeholder="Ej: 30.123.456"
           />
           <Field
             ref={passwordRef}
@@ -80,9 +79,7 @@ export default function Ingresar() {
 
         <View style={{ gap: space.md }}>
           <Button title="Tengo un código de la agencia" variant="secondary" icon="qr-code-outline" onPress={() => router.push("/activar")} />
-          <T variant="caption" tone="faint" center>
-            ¿Te olvidaste la contraseña? Pedile un código nuevo a tu vendedor y entrá con “Tengo un código”.
-          </T>
+          <Button title="Me olvidé la contraseña" variant="ghost" size="md" onPress={() => router.push({ pathname: "/recuperar", params: { dni } })} />
         </View>
       </Screen>
     </KeyboardAvoidingView>

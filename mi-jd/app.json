@@ -4,7 +4,15 @@
     "slug": "mi-jd",
     "owner": "bajo31",
     "scheme": "mijd",
-    "version": "0.1.0",
+    "version": "0.2.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/08514e4f-61e4-4991-b0f1-a38d702f0a34",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",

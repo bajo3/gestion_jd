@@ -5,12 +5,12 @@ import { api } from "@/lib/api";
 import { pickPhoto } from "@/lib/photos";
 import { useSession } from "@/lib/session";
 import { currentKm } from "@/lib/reminders";
-import { km, RECORD_ICONS, RECORD_LABELS, today } from "@/lib/format";
+import { km, miles, RECORD_ICONS, RECORD_LABELS, today } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import type { RecordType } from "@/lib/types";
 import { PhotoSlot, PhotoSourceSheet } from "@/components/PhotoSlot";
 import { toast } from "@/components/Toast";
-import { Button, Chip, ChipRow, Field, Notice, Row, Screen, StickyBar, T } from "@/components/ui";
+import { Button, Chip, ChipRow, Field, NumberField, Notice, Row, Screen, StickyBar, T } from "@/components/ui";
 import { color, space } from "@/theme";
 
 const TYPES = Object.keys(RECORD_LABELS) as RecordType[];
@@ -97,12 +97,11 @@ export default function Registro() {
   const kmTyped = Number(kilometros || 0);
   const kmWarning = kmNow && kmTyped && kmTyped < kmNow ? `Es menos de lo último que cargaste (${km(kmNow)}). Revisá el número.` : undefined;
   const kmField = (
-    <Field
+    <NumberField
       label={simple ? "Kilómetros actuales" : "Kilómetros (opcional)"}
-      keyboardType="number-pad"
       value={kilometros}
-      onChangeText={(t) => setKilometros(t.replace(/\D/g, ""))}
-      placeholder={kmNow ? String(kmNow) : "Ej: 45000"}
+      onChangeValue={setKilometros}
+      placeholder={kmNow ? miles(kmNow) : "Ej: 45.000"}
       error={kmWarning}
       autoFocus={simple}
     />
@@ -144,7 +143,7 @@ export default function Registro() {
           <>
             <Field label="Qué se hizo" value={descripcion} onChangeText={setDescripcion} placeholder={PLACEHOLDER[tipo] ?? "Detalle"} multiline />
             <Field label="Taller (opcional)" value={taller} onChangeText={setTaller} placeholder="Ej: Taller Oficial" />
-            <Field label="Costo (opcional)" prefix="$" keyboardType="number-pad" value={costo} onChangeText={(t) => setCosto(t.replace(/\D/g, ""))} />
+            <NumberField label="Costo (opcional)" prefix="$" value={costo} onChangeValue={setCosto} placeholder="Ej: 150.000" />
             <View style={{ gap: 6 }}>
               <T variant="label" tone="muted">Comprobante (opcional)</T>
               <PhotoSlot uri={foto} label="Factura o ticket" icon="receipt-outline" size={150} onAdd={() => setPicking(true)} onRemove={() => setFoto(null)} />

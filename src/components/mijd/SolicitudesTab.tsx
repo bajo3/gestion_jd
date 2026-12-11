@@ -31,7 +31,7 @@ import {
   type ClientRequestType,
   type MiJdQuickReply,
 } from "@/types/miJd";
-import { fillReply, initials, REQUEST_META, requestSubject, STATE_META, timeAgo } from "./requestMeta";
+import { fillReply, initials, problemDevice, REQUEST_META, requestSubject, STATE_META, timeAgo } from "./requestMeta";
 
 const STATES: ClientRequestState[] = ["nueva", "en_curso", "resuelta", "descartada"];
 const TYPES = Object.keys(CLIENT_REQUEST_LABELS) as ClientRequestType[];
@@ -431,6 +431,7 @@ function RequestDetail({
               <div className="rounded-2xl rounded-tl-sm bg-slate-100 px-3.5 py-2.5 text-sm text-slate-800">
                 {request.mensaje ? <p className="whitespace-pre-wrap">{request.mensaje}</p> : <p className="italic text-slate-500">Mandó la solicitud sin mensaje.</p>}
                 {request.kilometros != null && !request.vehicle ? <p className="mt-1 text-xs text-slate-500">Kilómetros: {request.kilometros.toLocaleString("es-AR")}</p> : null}
+                {problemDevice(request) ? <p className="mt-1 text-xs text-slate-500">{problemDevice(request)}</p> : null}
               </div>
               {request.fotos?.length ? (
                 <div className="flex flex-wrap gap-2">

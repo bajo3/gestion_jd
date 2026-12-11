@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, Platform, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { kmLabel, money } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { AGENCIA, SUCURSALES } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
+import { track } from "@/lib/track";
 import type { CatalogItem } from "@/lib/types";
 import { Gallery } from "@/components/Gallery";
 import { VisitSheet } from "@/components/VisitSheet";
@@ -71,6 +72,11 @@ export default function Unidad() {
   const item = items.find((i) => i.id === id);
   const similar = useMemo(() => (item ? similarTo(item, items) : []), [item, items]);
 
+  // Qué autos miran los clientes (CRM > MI-JD > Uso).
+  useEffect(() => {
+    if (id) track("unidad", id);
+  }, [id]);
+
   const top = (
     <View style={[styles.topBar, { top: insets.top + space.sm }]} pointerEvents="box-none">
       <IconButton icon="chevron-back" label="Volver" variant="glass" onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/catalogo"))} />
@@ -122,6 +128,7 @@ export default function Unidad() {
   async function share(target: CatalogItem) {
     const p = prices(target);
     const lines = [`${catalogTitle(target)}${target.year_label ? ` ${target.year_label}` : ""}`, target.version, p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
+    track("compartir", target.id);
     await Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => undefined);
   }
 

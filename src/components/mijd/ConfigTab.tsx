@@ -22,6 +22,7 @@ type Form = {
   service_meses: string;
   precio_catalogo: MiJdCatalogPrice;
   apk_url: string;
+  apk_version: string;
   respuestas: MiJdQuickReply[];
 };
 
@@ -35,6 +36,7 @@ function toForm(config: MiJdConfig): Form {
     service_meses: String(config.service_meses),
     precio_catalogo: config.precio_catalogo,
     apk_url: config.apk_url,
+    apk_version: config.apk_version,
     respuestas: config.respuestas.map((r) => ({ ...r })),
   };
 }
@@ -55,6 +57,7 @@ function fromForm(form: Form): MiJdConfig {
     service_meses: Number(form.service_meses.replace(/\D/g, "")) || DEFAULT_MI_JD_CONFIG.service_meses,
     precio_catalogo: form.precio_catalogo,
     apk_url: form.apk_url.trim(),
+    apk_version: form.apk_version.trim(),
     respuestas: form.respuestas
       .map((r) => ({ titulo: r.titulo.trim(), texto: r.texto.trim(), tipo: r.tipo }))
       .filter((r) => r.titulo && r.texto),
@@ -64,6 +67,12 @@ function fromForm(form: Form): MiJdConfig {
 function badMapLink(value: string) {
   const link = value.trim();
   return Boolean(link) && !/^https:\/\//i.test(link);
+}
+
+/** Mismo formato que acepta la API: 0.2, 0.2.0, 1.10.3. */
+function badVersion(value: string) {
+  const v = value.trim();
+  return Boolean(v) && !/^\d{1,3}(\.\d{1,3}){0,2}$/.test(v);
 }
 
 /** Argentina: 549 + caracteristica sin 0 + numero sin 15 (12 o 13 digitos en total). */
@@ -213,7 +222,7 @@ export function ConfigTab() {
   const current = fromForm(form);
   const dirty = JSON.stringify(current) !== saved;
   const waProblem = whatsappProblem(form.whatsapp);
-  const invalid = Boolean(waProblem) || form.sucursales.some((s) => badMapLink(s.mapa)) || badMapLink(form.apk_url);
+  const invalid = Boolean(waProblem) || form.sucursales.some((s) => badMapLink(s.mapa)) || badMapLink(form.apk_url) || badVersion(form.apk_version);
 
   async function save() {
     setSaving(true);
@@ -266,6 +275,10 @@ export function ConfigTab() {
           <FormField className="w-full" label="Link de descarga para Android" hint='Va en el botón "Descargar" del link de activación que reciben los clientes. Pegá el link del APK (Expo) o de Google Play.'>
             <Input value={form.apk_url} onChange={(e) => set("apk_url", e.target.value)} placeholder="https://expo.dev/artifacts/eas/….apk" />
             {badMapLink(form.apk_url) ? <span className="text-xs font-normal text-red-600">Tiene que empezar con https://</span> : null}
+          </FormField>
+          <FormField className="w-full sm:w-64" label="Versión de esa APK" hint='Ej: 0.2.0. Quien tenga una más vieja ve "Hay una versión nueva" con el botón para bajarla.'>
+            <Input value={form.apk_version} onChange={(e) => set("apk_version", e.target.value)} placeholder="0.2.0" />
+            {badVersion(form.apk_version) ? <span className="text-xs font-normal text-red-600">Usá números con puntos, como 0.2.0</span> : null}
           </FormField>
         </CardContent>
       </Card>

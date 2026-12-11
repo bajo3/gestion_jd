@@ -18,6 +18,7 @@ import { Plate } from "@/components/Plate";
 import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
 import { FadeIn, PressScale } from "@/components/motion";
 import { color, radius, space } from "@/theme";
+import { UpdateBanner } from "@/components/UpdateBanner";
 
 function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -55,7 +56,7 @@ export default function Inicio() {
   const anyNew = fresh.some(isNew);
   const kmNow = vehicle ? currentKm(vehicle) : null;
   const status = vehicle ? serviceStatus(vehicle) : null;
-  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? `${status.dueKm.toLocaleString("es-AR")} km` : ""].filter(Boolean).join(" o ") : "";
+  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ") : "";
 
   return (
     <Screen refreshing={loading} onRefresh={() => void Promise.all([refresh(), catalog.reload()])}>
@@ -73,6 +74,7 @@ export default function Inicio() {
         </View>
       </FadeIn>
 
+      <UpdateBanner />
       <Notice>{error}</Notice>
       <VehiclePicker />
 

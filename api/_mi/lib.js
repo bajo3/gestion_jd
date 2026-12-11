@@ -45,7 +45,8 @@ function serviceHeaders(extra = {}) {
 }
 
 /** PostgREST con la service role. */
-export async function db(path, { method = "GET", body, prefer } = {}) {
+// quiet(err): devuelve true para un error esperado que el que llama maneja (no se loguea como error).
+export async function db(path, { method = "GET", body, prefer, quiet } = {}) {
   const { supabaseUrl } = getConfig();
   const response = await fetch(`${supabaseUrl}/rest/v1/${path}`, {
     method,
@@ -54,9 +55,11 @@ export async function db(path, { method = "GET", body, prefer } = {}) {
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
     const err = new HttpError(502, "No pudimos conectarnos con la agencia. Proba de nuevo en un rato.");
     err.detail = detail;
+    if (!quiet?.(err)) {
+      console.error(`[mi-jd] Supabase ${response.status} en ${method} ${path.split("?")[0]}: ${detail.slice(0, 300)}`);
+    }
     throw err;
   }
   if (response.status === 204) return null;
@@ -166,6 +169,16 @@ function readToken(request) {
 }
 
 /** Devuelve { clientId, account } o tira 401. */
+/** Cliente de la sesion si vino un token valido; si no, null (para endpoints sin sesion obligatoria). */
+export function optionalClientId(request) {
+  return readToken(request)?.c ?? null;
+}
+
+/** Errores de PostgREST/Postgres que significan "falta la migracion" (tabla o columna nueva). */
+export function isMissingSchema(err) {
+  return /42P01|42703|PGRST20[045]|does not exist|Could not find/i.test(String(err?.detail ?? err?.message ?? ""));
+}
+
 export async function requireClient(request) {
   const session = readToken(request);
   if (!session) throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
@@ -241,6 +254,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   service_meses: 12,
   precio_catalogo: "ambos",
   apk_url: "",
+  apk_version: "",
 });
 
 const PRICE_MODES = ["contado", "lista", "ambos"];
@@ -274,6 +288,8 @@ export function normalizeConfig(raw) {
     service_meses: positive(data.service_meses, DEFAULT_CONFIG.service_meses),
     precio_catalogo: PRICE_MODES.includes(data.precio_catalogo) ? data.precio_catalogo : DEFAULT_CONFIG.precio_catalogo,
     apk_url: /^https:\/\//i.test(String(data.apk_url ?? "").trim()) ? String(data.apk_url).trim().slice(0, 500) : "",
+    // Version de la APK de ese link (ej. 0.2.0): una app instalada mas vieja muestra "Hay una version nueva".
+    apk_version: /^\d{1,3}(\.\d{1,3}){0,2}$/.test(String(data.apk_version ?? "").trim()) ? String(data.apk_version).trim() : "",
   };
 }
 

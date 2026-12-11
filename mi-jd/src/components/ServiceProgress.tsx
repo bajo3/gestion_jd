@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { space } from "@/theme";
 import { serviceStatus } from "@/lib/reminders";
-import { dateShort } from "@/lib/format";
+import { dateShort, km } from "@/lib/format";
 import type { Vehicle } from "@/lib/types";
 import { Pill, ProgressBar, Row, T } from "./ui";
 
@@ -15,7 +15,7 @@ export function ServiceProgress({ vehicle }: { vehicle: Vehicle }) {
       : status.level === "pronto"
         ? ({ label: "SE ACERCA", tone: "warning" } as const)
         : ({ label: "AL DÍA", tone: "success" } as const);
-  const due = [dateShort(status.dueDate), status.dueKm !== null ? `${status.dueKm.toLocaleString("es-AR")} km` : ""].filter(Boolean).join(" o ");
+  const due = [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ");
 
   return (
     <View style={{ gap: space.sm }}>
