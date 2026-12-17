@@ -126,6 +126,17 @@ function normalizeLead(row: LeadRow): Lead {
   };
 }
 
+/**
+ * Fecha del formulario (YYYY-MM-DD, hora local) a ISO para date_created. Si no cambió, se deja la
+ * original; si cambió, se guarda a las 12 del mediodía local para que no se corra de día por UTC.
+ */
+function inputDateToIso(value: string, original: string) {
+  if (!value) return original;
+  if (original && toInputDate(original) === value) return original;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(value).toISOString();
+  return new Date(`${value}T12:00:00`).toISOString();
+}
+
 function toInputDate(value: string) {
   if (!value) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
@@ -411,7 +422,7 @@ export function LeadsPage() {
       item_title: next.auto,
       phone: next.telefono,
       status: next.estado,
-      date_created: next.fechaLead ? new Date(next.fechaLead).toISOString() : lead.fechaLead,
+      date_created: inputDateToIso(next.fechaLead, lead.fechaLead),
       source,
       raw_json: raw,
     };
@@ -471,7 +482,7 @@ export function LeadsPage() {
         item_title: form.auto.trim(),
         phone: form.telefono.trim(),
         status: savingStatus,
-        date_created: form.fechaLead ? new Date(form.fechaLead).toISOString() : editing.fechaLead,
+        date_created: inputDateToIso(form.fechaLead, editing.fechaLead),
         source: savingSource === "encargo" ? "encargo" : editing.source || "manual",
         raw_json: raw,
       };
@@ -491,7 +502,7 @@ export function LeadsPage() {
         item_title: form.auto.trim(),
         phone: form.telefono.trim(),
         status: savingStatus,
-        date_created: form.fechaLead ? new Date(form.fechaLead).toISOString() : new Date().toISOString(),
+        date_created: form.fechaLead ? inputDateToIso(form.fechaLead, "") : new Date().toISOString(),
         raw_json: raw,
       };
       const { error: insertError } = await supabase.from("meli_leads").insert(row);
