@@ -83,6 +83,10 @@ export function LoginPage() {
                 <LockKeyhole className="mr-2 h-4 w-4" />
                 {loading ? "Entrando…" : "Entrar"}
               </Button>
+
+              <p className="text-center text-xs text-slate-400">
+                Desarrollado por{" "}<a href="https://www.nodvanta.com" target="_blank" rel="noopener noreferrer" className="hover:underline">Nodvanta</a>
+              </p>
             </form>
           </CardContent>
         </Card>

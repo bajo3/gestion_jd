@@ -309,7 +309,9 @@ export function AppShell() {
           {compact ? null : <span className="whitespace-nowrap text-sm font-medium">Cerrar sesión</span>}
         </button>
         {compact ? null : (
-          <p className="mt-1.5 px-3 text-[11px] text-white/35 short:hidden">Desarrollado por felipe lentini</p>
+          <p className="mt-1.5 px-3 text-[11px] text-white/35 short:hidden">
+            Desarrollado por{" "}<a href="https://www.nodvanta.com" target="_blank" rel="noopener noreferrer" className="hover:underline">Nodvanta</a>
+          </p>
         )}
       </div>
     </div>
