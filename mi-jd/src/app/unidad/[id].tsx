@@ -4,10 +4,12 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { api } from "@/lib/api";
-import { catalogTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
+import { catalogTitle, fullTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
 import { useSession } from "@/lib/session";
-import { kmLabel, money } from "@/lib/format";
+import { addRecent, useCompare } from "@/lib/lists";
+import { colorText, engineText, fuelText, gearboxText, isArriving, isZeroKm, kmText, paperwork, tractionText, versionLabel, yearValue } from "@/lib/units";
+import { money } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
 import { AGENCIA, SUCURSALES } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
@@ -69,6 +71,7 @@ export default function Unidad() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [visit, setVisit] = useState(false);
+  const compare = useCompare();
   const item = items.find((i) => i.id === id);
   const similar = useMemo(() => (item ? similarTo(item, items) : []), [item, items]);
 
@@ -76,6 +79,12 @@ export default function Unidad() {
   useEffect(() => {
     if (id) track("unidad", id);
   }, [id]);
+
+  // Vistos recientemente: solo si la unidad sigue publicada.
+  const found = item?.id;
+  useEffect(() => {
+    if (found) addRecent(found);
+  }, [found]);
 
   const top = (
     <View style={[styles.topBar, { top: insets.top + space.sm }]} pointerEvents="box-none">
@@ -120,6 +129,9 @@ export default function Unidad() {
 
   const unit = item;
   const title = catalogTitle(unit);
+  const name = fullTitle(unit);
+  const version = versionLabel(unit);
+  const comparing = compare.has(unit.id);
   const price = prices(unit);
   const photos = photosOf(unit);
   const drop = priceDrop(unit, favoriteOf(unit.id));
@@ -127,7 +139,7 @@ export default function Unidad() {
 
   async function share(target: CatalogItem) {
     const p = prices(target);
-    const lines = [`${catalogTitle(target)}${target.year_label ? ` ${target.year_label}` : ""}`, target.version, p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
+    const lines = [fullTitle(target), versionLabel(target), p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
     track("compartir", target.id);
     await Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => undefined);
   }
@@ -157,13 +169,14 @@ export default function Unidad() {
   }
 
   const specs: Spec[] = [
-    { icon: "calendar-outline", label: "Año", value: unit.year_label },
-    { icon: "speedometer-outline", label: "Kilómetros", value: kmLabel(unit.km_label) },
-    { icon: "cog-outline", label: "Caja", value: unit.gearbox },
-    { icon: "flame-outline", label: "Combustible", value: unit.fuel },
-    { icon: "hardware-chip-outline", label: "Motor", value: unit.displacement },
-    { icon: "git-merge-outline", label: "Tracción", value: unit.traction },
-    { icon: "color-palette-outline", label: "Color", value: unit.color },
+    { icon: "calendar-outline", label: "Año", value: yearValue(unit) ? String(yearValue(unit)) : "" },
+    { icon: "speedometer-outline", label: "Kilómetros", value: kmText(unit) },
+    { icon: "cog-outline", label: "Caja", value: gearboxText(unit.gearbox) },
+    { icon: "flame-outline", label: "Combustible", value: fuelText(unit.fuel) },
+    { icon: "hardware-chip-outline", label: "Motor", value: engineText(unit.displacement) },
+    { icon: "git-merge-outline", label: "Tracción", value: tractionText(unit) },
+    { icon: "color-palette-outline", label: "Color", value: colorText(unit.color) },
+    { icon: "document-text-outline", label: "Entrega y papeles", value: paperwork(unit) },
   ];
 
   return (
@@ -186,15 +199,17 @@ export default function Unidad() {
         </Animated.View>
         <FadeIn style={styles.sheet}>
           <View style={{ gap: space.sm }}>
-            {drop || isNew(unit) ? (
+            {drop || isNew(unit) || isZeroKm(unit) ? (
               <Row>
                 {drop ? <PhotoBadge label={`BAJÓ ${money(drop.diff, unit.currency)}`} tone="success" icon="arrow-down" /> : null}
+                {isArriving(unit) ? <PhotoBadge label="POR LLEGAR" /> : null}
+                {isZeroKm(unit) ? <PhotoBadge label="0 KM" tone="brand" /> : null}
                 {isNew(unit) ? <PhotoBadge label="NUEVO INGRESO" /> : null}
               </Row>
             ) : null}
             <View>
               <T variant="title">{title}</T>
-              {unit.version ? <T tone="muted">{unit.version}</T> : null}
+              {version ? <T tone="muted">{version}</T> : null}
             </View>
             <View style={{ marginTop: space.sm }}>
               {price.mainLabel ? <T variant="micro" tone="faint">{price.mainLabel.toUpperCase()}</T> : null}
@@ -212,7 +227,17 @@ export default function Unidad() {
               icon="swap-horizontal"
               title="Entregá tu usado"
               subtitle="Cotizalo desde la app como parte de pago"
-              onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: `${title}${unit.year_label ? ` ${unit.year_label}` : ""}` } })}
+              onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: name } })}
+            />
+            <ListRow
+              icon="git-compare-outline"
+              iconTone={comparing ? "accent" : "default"}
+              title={comparing ? "Está en tu comparación" : "Compararla con otra"}
+              subtitle={comparing ? "Tocá para ver la comparación" : "Precio, km y ficha lado a lado"}
+              onPress={() => {
+                if (!comparing && !compare.toggle(unit.id)) toast(`Ya hay ${compare.max} para comparar. Sacá una para sumar esta.`, "danger");
+                router.push("/comparar");
+              }}
             />
             {!isFavorite(unit.id) ? (
               <ListRow icon="notifications-outline" title="Avisame si baja de precio" subtitle="La guardamos en tus favoritos" onPress={() => void toggle(unit)} />
@@ -255,7 +280,7 @@ export default function Unidad() {
         </Animated.Text>
       </Animated.View>
       {top}
-      <VisitSheet visible={visit} onClose={() => setVisit(false)} unit={`${title}${unit.year_label ? ` ${unit.year_label}` : ""}`} onSend={requestVisit} />
+      <VisitSheet visible={visit} onClose={() => setVisit(false)} unit={name} onSend={requestVisit} />
       <StickyBar>
         {canWhatsApp() ? (
           <Button
@@ -263,7 +288,7 @@ export default function Unidad() {
             icon="logo-whatsapp"
             title="WhatsApp"
             style={{ flex: 1 }}
-            onPress={() => void openWhatsApp(`Hola, me interesa el ${title}${unit.year_label ? ` ${unit.year_label}` : ""}${unit.version ? ` ${unit.version}` : ""} que vi en Mi JD (${price.main}).`)}
+            onPress={() => void openWhatsApp(`Hola, me interesa el ${name}${version ? ` ${version}` : ""} que vi en Mi JD (${price.main}).`)}
           />
         ) : null}
         <Button

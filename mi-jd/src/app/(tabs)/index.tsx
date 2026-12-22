@@ -2,36 +2,24 @@ import { useMemo } from "react";
 import { FlatList, Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { useSession } from "@/lib/session";
 import { currentKm, remindersFor, serviceStatus } from "@/lib/reminders";
 import { useCatalog, isNew } from "@/lib/catalog";
 import { dateShort, greeting, km, relative, REQUEST_LABELS, vehicleName } from "@/lib/format";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
-import { ReminderCard } from "@/components/ReminderCard";
+import { useRecent } from "@/lib/lists";
+import { ActionTile } from "@/components/ActionTile";
+import { reminderIcon } from "@/components/ReminderCard";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { ServiceRing } from "@/components/ServiceRing";
 import { CarStats } from "@/components/CarStats";
 import { Glow } from "@/components/Glow";
 import { CatalogMini } from "@/components/CatalogCard";
 import { Plate } from "@/components/Plate";
-import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen, type IconName } from "@/components/ui";
+import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen } from "@/components/ui";
 import { FadeIn, PressScale } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 import { UpdateBanner } from "@/components/UpdateBanner";
-
-function QuickAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <View style={styles.quick}>
-      <PressScale label={label} onPress={onPress} scaleTo={0.92}>
-        <LinearGradient colors={["#24161B", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.quickIcon}>
-          <Ionicons name={icon} size={23} color={color.accent} />
-        </LinearGradient>
-      </PressScale>
-      <T variant="caption" center numberOfLines={2}>{label}</T>
-    </View>
-  );
-}
 
 const PILL = {
   ok: { label: "AL DÍA", tone: "success" },
@@ -54,6 +42,8 @@ export default function Inicio() {
     return list.slice(0, 8);
   }, [catalog.items]);
   const anyNew = fresh.some(isNew);
+  const recent = useRecent();
+  const seen = useMemo(() => recent.map((id) => catalog.items.find((i) => i.id === id)).filter((i) => i !== undefined), [recent, catalog.items]);
   const kmNow = vehicle ? currentKm(vehicle) : null;
   const status = vehicle ? serviceStatus(vehicle) : null;
   const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ") : "";
@@ -68,10 +58,7 @@ export default function Inicio() {
             {urgent ? <View style={styles.dot} /> : null}
           </View>
         </Row>
-        <View>
-          <T variant="label" tone="muted">{greeting()}</T>
-          <T variant="display">{firstName ? `Hola, ${firstName}` : "Hola"}</T>
-        </View>
+        <T variant="title">{firstName ? `${greeting()}, ${firstName}` : greeting()}</T>
       </FadeIn>
 
       <UpdateBanner />
@@ -85,9 +72,8 @@ export default function Inicio() {
               <Glow size={340} style={{ top: -190, right: -150 }} />
               <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <T variant="micro" tone="faint">TU AUTO</T>
-                  <T variant="headline" numberOfLines={2}>{vehicleName(vehicle)}</T>
-                  {kmNow ? <T tone="muted">{km(kmNow)}</T> : null}
+                  <T variant="headline" numberOfLines={2}>{vehicleName({ brand: vehicle.brand, model: vehicle.model })}</T>
+                  <T variant="label" tone="muted">{[vehicle.year, kmNow ? km(kmNow) : ""].filter(Boolean).join(" · ")}</T>
                 </View>
                 {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
               </Row>
@@ -131,39 +117,29 @@ export default function Inicio() {
         <Skeleton style={{ height: 210, borderRadius: radius.lg }} />
       )}
 
-      <FadeIn delay={160} style={styles.quickRow}>
-        {vehicle ? (
-          <QuickAction icon="speedometer-outline" label="Actualizar km" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "km" } })} />
-        ) : null}
-        {vehicle ? (
-          <QuickAction icon="construct-outline" label="Cargar service" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "service" } })} />
-        ) : null}
-        <QuickAction icon="pricetag-outline" label="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
-        <QuickAction icon="chatbubble-ellipses-outline" label="Hacer una consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
-      </FadeIn>
-
-      <FadeIn delay={200}>
-        <PressScale label="Dejar mi auto en consignación" onPress={() => router.push("/consignar")} scaleTo={0.98}>
-          <LinearGradient colors={[color.brandSoft, color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.consign}>
-            <View style={styles.consignIcon}>
-              <Ionicons name="storefront-outline" size={22} color={color.onBrand} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <T variant="bodyStrong">Vendé tu auto con nosotros</T>
-              <T variant="caption" tone="muted">Consignación digital: subí fotos y datos, y lo publicamos en el catálogo.</T>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={color.textMuted} />
-          </LinearGradient>
-        </PressScale>
-      </FadeIn>
-
       {reminders.length ? (
-        <FadeIn delay={220}>
-        <Section title="Para tener en cuenta">
-          {reminders.map((r) => <ReminderCard key={r.id} reminder={r} />)}
-        </Section>
+        <FadeIn delay={140}>
+          <ListGroup>
+            {reminders.map((r) => (
+              <ListRow
+                key={r.id}
+                icon={reminderIcon(r)}
+                iconTone={r.level === "vencido" ? "danger" : r.level === "pronto" ? "warning" : "default"}
+                title={r.title}
+                subtitle={r.detail}
+                onPress={() => (r.action === "km" ? router.push({ pathname: "/registro", params: { vehicleId: r.vehicleId, tipo: "km" } }) : router.push("/recordatorios"))}
+              />
+            ))}
+          </ListGroup>
         </FadeIn>
       ) : null}
+
+      <FadeIn delay={180} style={styles.quickRow}>
+        {vehicle ? <ActionTile icon="speedometer-outline" title="Actualizar km" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "km" } })} /> : null}
+        {vehicle ? <ActionTile icon="construct-outline" title="Cargar service" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "service" } })} /> : null}
+        <ActionTile icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
+        <ActionTile icon="chatbubble-ellipses-outline" title="Hacer consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
+      </FadeIn>
 
       {answered.length ? (
         <Section title="Te respondieron" action="Ver todas" onAction={() => router.navigate("/(tabs)/consultas")}>
@@ -195,7 +171,7 @@ export default function Inicio() {
               horizontal
               data={fresh}
               keyExtractor={(i) => i.id}
-              renderItem={({ item }) => <CatalogMini item={item} />}
+              renderItem={({ item }) => <CatalogMini item={item} width={264} heart />}
               ItemSeparatorComponent={() => <View style={{ width: space.lg }} />}
               showsHorizontalScrollIndicator={false}
               style={{ marginHorizontal: -space.xl }}
@@ -206,8 +182,24 @@ export default function Inicio() {
         </FadeIn>
       ) : null}
 
-      {canWhatsApp() ? (
-        <ListGroup>
+      {seen.length ? (
+        <Section title="Seguí mirando">
+          <FlatList
+            horizontal
+            data={seen}
+            keyExtractor={(i) => i.id}
+            renderItem={({ item }) => <CatalogMini item={item} width={168} />}
+            ItemSeparatorComponent={() => <View style={{ width: space.md }} />}
+            showsHorizontalScrollIndicator={false}
+            style={{ marginHorizontal: -space.xl }}
+            contentContainerStyle={{ paddingHorizontal: space.xl }}
+          />
+        </Section>
+      ) : null}
+
+      <ListGroup>
+        <ListRow icon="storefront-outline" iconTone="accent" title="Vendé tu auto con nosotros" subtitle="Subí fotos y datos, y lo publicamos en el catálogo" onPress={() => router.push("/consignar")} />
+        {canWhatsApp() ? (
           <ListRow
             icon="logo-whatsapp"
             iconTone="success"
@@ -219,8 +211,8 @@ export default function Inicio() {
               )
             }
           />
-        </ListGroup>
-      ) : null}
+        ) : null}
+      </ListGroup>
     </Screen>
   );
 }
@@ -230,9 +222,5 @@ const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg + 4, padding: space.xl, gap: space.xl, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.32)" },
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.brand, borderWidth: 2, borderColor: color.elevated },
   inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
-  consign: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, borderRadius: radius.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: color.brandGlow },
-  consignIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: color.brand, alignItems: "center", justifyContent: "center" },
-  quickRow: { flexDirection: "row", justifyContent: "space-between", gap: space.sm },
-  quick: { flex: 1, alignItems: "center", gap: space.sm, maxWidth: 96 },
-  quickIcon: { width: 58, height: 58, borderRadius: radius.lg + 2, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(242,61,109,0.22)" },
+  quickRow: { flexDirection: "row", gap: space.sm },
 });

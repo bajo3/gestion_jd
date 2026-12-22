@@ -101,6 +101,7 @@ function RootStack() {
         <Stack.Screen name="nueva-consulta" options={{ title: "Nueva consulta", presentation: "modal" }} />
         <Stack.Screen name="consignar" options={{ title: "Dejar mi auto en consignación", presentation: "modal" }} />
         <Stack.Screen name="unidad/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="comparar" options={{ title: "Comparar" }} />
         <Stack.Screen name="favoritos" options={{ title: "Favoritos" }} />
         <Stack.Screen name="recordatorios" options={{ title: "Recordatorios" }} />
         <Stack.Screen name="password" options={{ title: "Cambiar contraseña" }} />

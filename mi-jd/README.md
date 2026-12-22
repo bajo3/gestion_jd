@@ -35,6 +35,16 @@ igual, solo que sin notificaciones.
 Al terminar da un link para descargar el `.apk`. Ese link se puede poner en `ANDROID_URL` de
 `public/mi-jd.html` (la página a la que lleva el QR del CRM).
 
+## Datos del catálogo
+
+La lista de precios se escribe a mano ("fac abierta", "125,000", "at"). `src/lib/units.ts` lo pasa a algo
+presentable solo al mostrarlo: la base no cambia. Si aparece una forma nueva de escribir un dato, se suma ahí
+y en `test/units.test.ts`. Filtros y orden están en `src/lib/filters.ts`; los pesos y los dólares se ordenan
+aparte porque la app no maneja cotización.
+
+Los vistos recientemente y la comparación se guardan solo en el teléfono (`src/lib/lists.ts`) y se borran al
+cerrar sesión.
+
 ## Requisitos del lado del CRM
 
 1. Aplicar `supabase/migrations/20261209_mi_jd.sql` y `20261209b_mi_jd_fotos.sql` (varias fotos por unidad).
@@ -58,6 +68,6 @@ En `src/lib/config.ts` y `src/lib/rules.ts`: sucursales, precio a mostrar en el 
 ## Pruebas
 
 ```bash
-npm test          # recordatorios
+npm test          # recordatorios, filtros, datos del catálogo y gastos
 npm run typecheck
 ```

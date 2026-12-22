@@ -9,6 +9,7 @@ import { shareServiceBookPdf } from "@/lib/pdf";
 import type { ServiceRecord, Vehicle } from "@/lib/types";
 import { ReminderCard } from "@/components/ReminderCard";
 import { VehiclePicker } from "@/components/VehiclePicker";
+import { Expenses } from "@/components/Expenses";
 import { ServiceProgress } from "@/components/ServiceProgress";
 import { Plate } from "@/components/Plate";
 import { Photo } from "@/components/Photo";
@@ -151,6 +152,8 @@ export default function MiAuto() {
           onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "reparacion" } })}
         />
       </Section>
+
+      <Expenses vehicle={vehicle} />
 
       <Section title="Datos del auto">
         <ListGroup>

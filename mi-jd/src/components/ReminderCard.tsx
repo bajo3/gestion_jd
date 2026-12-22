@@ -11,7 +11,7 @@ const LEVEL = {
   info: { fg: color.textMuted, bg: color.elevated },
 };
 
-function iconFor(r: Reminder): IconName {
+export function reminderIcon(r: Reminder): IconName {
   if (r.action === "km") return "speedometer-outline";
   if (r.id.endsWith("-vtv")) return "shield-checkmark-outline";
   if (r.id.endsWith("-cuota")) return "card-outline";
@@ -24,7 +24,7 @@ export function ReminderCard({ reminder }: { reminder: Reminder }) {
   return (
     <Surface style={{ flexDirection: "row", gap: space.md, alignItems: "flex-start" }}>
       <View style={{ width: 40, height: 40, borderRadius: radius.md, backgroundColor: level.bg, alignItems: "center", justifyContent: "center" }}>
-        <Ionicons name={iconFor(reminder)} size={20} color={level.fg} />
+        <Ionicons name={reminderIcon(reminder)} size={20} color={level.fg} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <T variant="bodyStrong">{reminder.title}</T>

@@ -701,7 +701,7 @@ export const s = StyleSheet.create({
     borderColor: color.line,
   },
   chipActive: { backgroundColor: color.brand, borderColor: color.brand },
-  segmented: { flexDirection: "row", backgroundColor: color.surface, borderRadius: radius.md, padding: 4, gap: 4 },
+  segmented: { flexDirection: "row", backgroundColor: color.elevated, borderRadius: radius.md, padding: 4, gap: 4 },
   segment: { flex: 1, minHeight: 40, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
   segmentActive: { backgroundColor: color.brand },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
