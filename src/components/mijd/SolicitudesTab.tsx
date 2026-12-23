@@ -384,7 +384,7 @@ function RequestDetail({
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-slate-900 text-sm font-bold text-white">
             {request.client ? initials(request.client.nombre) : <UserRound className="h-5 w-5" />}
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-44 flex-1">
             {request.client ? (
               <Link to={`/ventas/clientes/${request.client.id}`} className="block truncate font-semibold text-slate-950 hover:underline">
                 {request.client.nombre}
