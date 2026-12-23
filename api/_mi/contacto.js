@@ -3,7 +3,7 @@
 // todavia, asi que entra como lead "Sin contactar" en el CRM, con origen mi_jd.
 // Es publico: "web" es un campo trampa que una persona no ve, y hay tope por IP y por hora.
 import { intakeLeads } from "../lead-intake.js";
-import { itemTitle } from "./avisos.js";
+import { itemTitle } from "./unidades.js";
 import { HttpError, body, db, enc, handler, soldUnitIds, text } from "./lib.js";
 
 const SOURCE = "mi_jd";

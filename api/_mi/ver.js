@@ -1,8 +1,9 @@
 // GET /u/<id> (vercel.json la manda a /api/mi/ver?id=<id>) -> pagina de una unidad del catalogo.
 // Es el link que se comparte desde la app: se ve en cualquier celular, WhatsApp muestra la foto y
 // el precio, abre la unidad en Mi JD si esta instalada y deja consultar sin tenerla.
-import { itemTitle, money, price } from "./avisos.js";
+import { money, price } from "./avisos.js";
 import { agencyConfig, db, enc, soldUnitIds, text } from "./lib.js";
+import { itemTitle, specs } from "./unidades.js";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const https = (value) => (/^https:\/\//i.test(String(value ?? "")) ? String(value) : "");
@@ -15,13 +16,6 @@ function priceLines(item, mode) {
   if (mode === "lista") return { main: list || cash, note: list ? "Precio de lista" : "Contado" };
   if (mode === "ambos" && cash && list && cash !== list) return { main: cash, note: `Contado · Lista ${list}` };
   return { main: cash || list, note: cash ? "Contado" : "Precio de lista" };
-}
-
-function specs(item) {
-  const km = String(item.km_label ?? "").trim();
-  const digits = km.replace(/[.,\s]|km/gi, "");
-  const kmText = /^\d+$/.test(digits) ? `${digits.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ".")} km` : km;
-  return [item.version, kmText, item.gearbox, item.fuel, item.color].map((v) => String(v ?? "").trim()).filter(Boolean);
 }
 
 const STYLE = `

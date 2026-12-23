@@ -3,6 +3,7 @@
 //   2. Entró una unidad que coincide con una búsqueda guardada ("avisame cuando entre una Hilux").
 // Sin la migracion 20261210c no hace nada.
 import { db, enc, isMissingSchema, sendPush, soldUnitIds } from "./lib.js";
+import { itemTitle } from "./unidades.js";
 
 /** Igual que el buscador del catálogo de la app (mi-jd/src/app/(tabs)/catalogo.tsx). */
 export function normalize(value) {
@@ -24,14 +25,6 @@ export function miles(n) {
 
 export function money(value, currency) {
   return `${currency === "USD" ? "US$" : "$"} ${miles(value)}`;
-}
-
-/** "Volkswagen Gol Trend 2019" */
-export function itemTitle(item) {
-  const brand = String(item.brand ?? "").trim();
-  // "TOYOTA" -> "Toyota", "MERCEDES-BENZ" -> "Mercedes-Benz"; las siglas (BMW, VW) quedan igual.
-  const name = brand.length <= 3 ? brand : brand.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
-  return [name, item.unit, item.year_label].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
 /**
