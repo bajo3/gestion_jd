@@ -42,6 +42,28 @@ export function nextService(vehicle: Vehicle) {
   };
 }
 
+/**
+ * Proxima cuota: el dia de vencimiento de este mes o del que viene, mientras dure el credito.
+ * Mismo calculo que nextInstallment de api/_mi/recordatorios.js (los avisos push).
+ */
+export function nextInstallment(vehicle: Vehicle, now = new Date()) {
+  if (!vehicle.has_credit || !vehicle.credit_due_day) return null;
+  const on = (offset: number) => {
+    // Vence el 31 y el mes tiene 30: vence el ultimo dia.
+    const last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0).getDate();
+    return new Date(now.getFullYear(), now.getMonth() + offset, Math.min(vehicle.credit_due_day!, last), 12);
+  };
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const due = on(0) < start ? on(1) : on(0);
+  if (vehicle.credit_start_date) {
+    const from = new Date(`${vehicle.credit_start_date.slice(0, 10)}T00:00:00`);
+    const total = vehicle.credit_total_installments ?? 0;
+    if (due < from) return null;
+    if (total && due > new Date(`${addMonths(vehicle.credit_start_date, total)}T23:59:59`)) return null;
+  }
+  return due;
+}
+
 export function remindersFor(vehicle: Vehicle): Reminder[] {
   const out: Reminder[] = [];
   const kmNow = currentKm(vehicle);
@@ -91,17 +113,15 @@ export function remindersFor(vehicle: Vehicle): Reminder[] {
     });
   }
 
-  if (vehicle.has_credit && vehicle.credit_due_day) {
-    const now = new Date();
-    let due = new Date(now.getFullYear(), now.getMonth(), vehicle.credit_due_day, 12);
-    if (due.getTime() < now.getTime() - DAY) due = new Date(now.getFullYear(), now.getMonth() + 1, vehicle.credit_due_day, 12);
-    const days = Math.round((due.getTime() - now.getTime()) / DAY);
+  const due = nextInstallment(vehicle);
+  if (due) {
+    const days = Math.round((due.getTime() - Date.now()) / DAY);
     if (days <= 7) {
       out.push({
         id: `${vehicle.id}-cuota`,
         vehicleId: vehicle.id,
         title: "Cuota del crédito",
-        detail: `Vence el ${due.toLocaleDateString("es-AR")}.`,
+        detail: days <= 0 ? "Vence hoy." : days === 1 ? "Vence mañana." : `Vence el ${due.getDate()}/${due.getMonth() + 1}.`,
         level: "pronto",
       });
     }

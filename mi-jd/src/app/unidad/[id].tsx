@@ -4,12 +4,14 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { api } from "@/lib/api";
-import { catalogTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
+import { catalogTitle, fullTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
 import { useSession } from "@/lib/session";
-import { kmLabel, money } from "@/lib/format";
+import { addRecent, useAsked, useCompare } from "@/lib/lists";
+import { colorText, engineText, fuelText, gearboxText, isArriving, isZeroKm, kmText, paperwork, tractionText, versionLabel, yearValue } from "@/lib/units";
+import { money } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { AGENCIA, SUCURSALES } from "@/lib/config";
+import { AGENCIA, SUCURSALES, unitLink } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { track } from "@/lib/track";
 import type { CatalogItem } from "@/lib/types";
@@ -64,11 +66,13 @@ export default function Unidad() {
   const galleryHeight = Math.round(width * 0.75);
   const scrollY = useRef(new Animated.Value(0)).current;
   const { items, loading } = useCatalog();
-  const { me, refresh } = useSession();
+  const { me, refresh, signedIn, guest, enterGuest } = useSession();
+  const askedAsGuest = useAsked();
   const { isFavorite, favoriteOf, toggle } = useFavorites();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [visit, setVisit] = useState(false);
+  const compare = useCompare();
   const item = items.find((i) => i.id === id);
   const similar = useMemo(() => (item ? similarTo(item, items) : []), [item, items]);
 
@@ -76,6 +80,17 @@ export default function Unidad() {
   useEffect(() => {
     if (id) track("unidad", id);
   }, [id]);
+
+  // Abrió un link compartido sin tener cuenta: sigue como invitado, así puede volver al catálogo.
+  useEffect(() => {
+    if (!signedIn && !guest) enterGuest();
+  }, [signedIn, guest, enterGuest]);
+
+  // Vistos recientemente: solo si la unidad sigue publicada.
+  const found = item?.id;
+  useEffect(() => {
+    if (found) addRecent(found);
+  }, [found]);
 
   const top = (
     <View style={[styles.topBar, { top: insets.top + space.sm }]} pointerEvents="box-none">
@@ -120,19 +135,31 @@ export default function Unidad() {
 
   const unit = item;
   const title = catalogTitle(unit);
+  const name = fullTitle(unit);
+  const version = versionLabel(unit);
+  const comparing = compare.has(unit.id);
   const price = prices(unit);
   const photos = photosOf(unit);
   const drop = priceDrop(unit, favoriteOf(unit.id));
-  const asked = me?.requests.some((r) => r.price_list_id === unit.id && (r.estado === "nueva" || r.estado === "en_curso"));
+  const asked = signedIn
+    ? me?.requests.some((r) => r.price_list_id === unit.id && (r.estado === "nueva" || r.estado === "en_curso"))
+    : askedAsGuest.includes(unit.id);
+  const leaveContact = (mensaje?: string) => router.push({ pathname: "/contacto", params: { unidad: unit.id, ...(mensaje ? { mensaje } : {}) } });
 
   async function share(target: CatalogItem) {
     const p = prices(target);
-    const lines = [`${catalogTitle(target)}${target.year_label ? ` ${target.year_label}` : ""}`, target.version, p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
+    // El link muestra las fotos en cualquier celular y abre la unidad en Mi JD si está instalada.
+    const lines = [[fullTitle(target), versionLabel(target)].filter(Boolean).join(" "), `${p.main} en ${AGENCIA.nombre}`, unitLink(target.id)];
     track("compartir", target.id);
     await Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => undefined);
   }
 
   async function requestVisit(mensaje: string) {
+    if (!signedIn) {
+      setVisit(false);
+      leaveContact(mensaje);
+      return;
+    }
     await api.addRequest({ tipo: "consulta_unidad", price_list_id: unit.id, mensaje });
     haptic.success();
     setVisit(false);
@@ -141,6 +168,7 @@ export default function Unidad() {
   }
 
   async function interested() {
+    if (!signedIn) return leaveContact();
     setSending(true);
     setError("");
     try {
@@ -157,13 +185,14 @@ export default function Unidad() {
   }
 
   const specs: Spec[] = [
-    { icon: "calendar-outline", label: "Año", value: unit.year_label },
-    { icon: "speedometer-outline", label: "Kilómetros", value: kmLabel(unit.km_label) },
-    { icon: "cog-outline", label: "Caja", value: unit.gearbox },
-    { icon: "flame-outline", label: "Combustible", value: unit.fuel },
-    { icon: "hardware-chip-outline", label: "Motor", value: unit.displacement },
-    { icon: "git-merge-outline", label: "Tracción", value: unit.traction },
-    { icon: "color-palette-outline", label: "Color", value: unit.color },
+    { icon: "calendar-outline", label: "Año", value: yearValue(unit) ? String(yearValue(unit)) : "" },
+    { icon: "speedometer-outline", label: "Kilómetros", value: kmText(unit) },
+    { icon: "cog-outline", label: "Caja", value: gearboxText(unit.gearbox) },
+    { icon: "flame-outline", label: "Combustible", value: fuelText(unit.fuel) },
+    { icon: "hardware-chip-outline", label: "Motor", value: engineText(unit.displacement) },
+    { icon: "git-merge-outline", label: "Tracción", value: tractionText(unit) },
+    { icon: "color-palette-outline", label: "Color", value: colorText(unit.color) },
+    { icon: "document-text-outline", label: "Entrega y papeles", value: paperwork(unit) },
   ];
 
   return (
@@ -186,15 +215,17 @@ export default function Unidad() {
         </Animated.View>
         <FadeIn style={styles.sheet}>
           <View style={{ gap: space.sm }}>
-            {drop || isNew(unit) ? (
+            {drop || isNew(unit) || isZeroKm(unit) ? (
               <Row>
                 {drop ? <PhotoBadge label={`BAJÓ ${money(drop.diff, unit.currency)}`} tone="success" icon="arrow-down" /> : null}
+                {isArriving(unit) ? <PhotoBadge label="POR LLEGAR" /> : null}
+                {isZeroKm(unit) ? <PhotoBadge label="0 KM" tone="brand" /> : null}
                 {isNew(unit) ? <PhotoBadge label="NUEVO INGRESO" /> : null}
               </Row>
             ) : null}
             <View>
               <T variant="title">{title}</T>
-              {unit.version ? <T tone="muted">{unit.version}</T> : null}
+              {version ? <T tone="muted">{version}</T> : null}
             </View>
             <View style={{ marginTop: space.sm }}>
               {price.mainLabel ? <T variant="micro" tone="faint">{price.mainLabel.toUpperCase()}</T> : null}
@@ -211,13 +242,32 @@ export default function Unidad() {
             <ListRow
               icon="swap-horizontal"
               title="Entregá tu usado"
-              subtitle="Cotizalo desde la app como parte de pago"
-              onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: `${title}${unit.year_label ? ` ${unit.year_label}` : ""}` } })}
+              subtitle={signedIn ? "Cotizalo desde la app como parte de pago" : "Lo tomamos como parte de pago"}
+              onPress={() =>
+                signedIn
+                  ? router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: name } })
+                  : leaveContact("Quiero entregar mi usado en parte de pago. Es un ")
+              }
+            />
+            <ListRow
+              icon="git-compare-outline"
+              iconTone={comparing ? "accent" : "default"}
+              title={comparing ? "Está en tu comparación" : "Compararla con otra"}
+              subtitle={comparing ? "Tocá para ver la comparación" : "Precio, km y ficha lado a lado"}
+              onPress={() => {
+                if (!comparing && !compare.toggle(unit.id)) toast(`Ya hay ${compare.max} para comparar. Sacá una para sumar esta.`, "danger");
+                router.push("/comparar");
+              }}
             />
             {!isFavorite(unit.id) ? (
-              <ListRow icon="notifications-outline" title="Avisame si baja de precio" subtitle="La guardamos en tus favoritos" onPress={() => void toggle(unit)} />
+              <ListRow
+                icon={signedIn ? "notifications-outline" : "heart-outline"}
+                title={signedIn ? "Avisame si baja de precio" : "Guardar en favoritos"}
+                subtitle={signedIn ? "La guardamos en tus favoritos" : "Si baja de precio lo vas a ver ahí"}
+                onPress={() => void toggle(unit)}
+              />
             ) : (
-              <ListRow icon="heart" iconTone="accent" title="Está en tus favoritos" subtitle="Te avisamos si baja de precio" onPress={() => router.push("/favoritos")} />
+              <ListRow icon="heart" iconTone="accent" title="Está en tus favoritos" subtitle={signedIn ? "Te avisamos si baja de precio" : "Tocá para verlos"} onPress={() => router.push("/favoritos")} />
             )}
             {SUCURSALES.length ? <ListRow icon="location-outline" title="Dónde está" subtitle="Direcciones y horarios" onPress={() => router.push("/sucursales")} /> : null}
           </ListGroup>
@@ -255,7 +305,7 @@ export default function Unidad() {
         </Animated.Text>
       </Animated.View>
       {top}
-      <VisitSheet visible={visit} onClose={() => setVisit(false)} unit={`${title}${unit.year_label ? ` ${unit.year_label}` : ""}`} onSend={requestVisit} />
+      <VisitSheet visible={visit} onClose={() => setVisit(false)} unit={name} onSend={requestVisit} />
       <StickyBar>
         {canWhatsApp() ? (
           <Button
@@ -263,7 +313,7 @@ export default function Unidad() {
             icon="logo-whatsapp"
             title="WhatsApp"
             style={{ flex: 1 }}
-            onPress={() => void openWhatsApp(`Hola, me interesa el ${title}${unit.year_label ? ` ${unit.year_label}` : ""}${unit.version ? ` ${unit.version}` : ""} que vi en Mi JD (${price.main}).`)}
+            onPress={() => void openWhatsApp(`Hola, me interesa el ${name}${version ? ` ${version}` : ""} que vi en Mi JD (${price.main}).`)}
           />
         ) : null}
         <Button

@@ -1,9 +1,13 @@
 import { useCallback, useState } from "react";
+import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "@/lib/session";
 import { catalogTitle, useCatalog } from "@/lib/catalog";
+import { OfflineNotice } from "@/components/OfflineNotice";
 import { RequestCard } from "@/components/RequestCard";
-import { EmptyState, IconButton, LargeTitle, ListGroup, ListRow, Screen, Section, Segmented } from "@/components/ui";
+import { EmptyState, LargeTitle, Screen, Section, Segmented } from "@/components/ui";
+import { ActionTile } from "@/components/ActionTile";
+import { space } from "@/theme";
 
 type Filter = "todas" | "abiertas" | "respondidas";
 
@@ -23,7 +27,8 @@ export default function Consultas() {
     }, [unread, markSeen]),
   );
 
-  const requests = me?.requests ?? [];
+  // Primero lo último que se movió: una respuesta nueva en una consulta vieja queda arriba.
+  const requests = [...(me?.requests ?? [])].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const list = requests.filter((r) =>
     filter === "abiertas" ? r.estado === "nueva" || r.estado === "en_curso" : filter === "respondidas" ? Boolean(r.respuesta) : true,
   );
@@ -37,29 +42,14 @@ export default function Consultas() {
       <LargeTitle
         title="Consultas"
         subtitle="Te respondemos por acá y te avisamos con una notificación."
-        right={<IconButton icon="add" label="Nueva consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />}
       />
+      <OfflineNotice />
 
-      <ListGroup>
-        <ListRow
-          icon="chatbubble-ellipses-outline"
-          title="Hacer una consulta o reclamo"
-          subtitle="Postventa, papeles, garantía"
-          onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })}
-        />
-        <ListRow
-          icon="pricetag-outline"
-          title="Cotizar mi auto"
-          subtitle="Mandanos fotos y te pasamos un valor"
-          onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })}
-        />
-        <ListRow
-          icon="storefront-outline"
-          title="Dejar mi auto en consignación"
-          subtitle="Lo publicamos en el catálogo de Mi JD"
-          onPress={() => router.push("/consignar")}
-        />
-      </ListGroup>
+      <View style={{ flexDirection: "row", gap: space.sm }}>
+        <ActionTile icon="chatbubble-ellipses-outline" title="Consulta o reclamo" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
+        <ActionTile icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
+        <ActionTile icon="storefront-outline" title="Dejarlo en consignación" onPress={() => router.push("/consignar")} />
+      </View>
 
       {requests.length ? (
         <Section title="Historial">

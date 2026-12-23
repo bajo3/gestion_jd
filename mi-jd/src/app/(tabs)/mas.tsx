@@ -5,13 +5,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { router } from "expo-router";
 import Constants from "expo-constants";
 import { useSession } from "@/lib/session";
-import { AGENCIA } from "@/lib/config";
+import { usePush } from "@/lib/usePush";
+import { AGENCIA, SUCURSALES } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { authenticate, biometricSupport, isBiometricEnabled, markOffered, setBiometricEnabled, type Biometric } from "@/lib/biometric";
 import { haptic } from "@/lib/haptics";
 import { toast } from "@/components/Toast";
 import { PressScale } from "@/components/motion";
-import { Avatar, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
+import { Avatar, Button, ListGroup, ListRow, Row, Screen, Section, T } from "@/components/ui";
 import { color, radius, space } from "@/theme";
 
 async function logout(signOut: () => Promise<void>) {
@@ -61,9 +62,82 @@ async function recommend(name: string) {
   }
 }
 
+function Recommend({ name }: { name: string }) {
+  return (
+    <PressScale label="Recomendá Jesús Díaz" onPress={() => void recommend(name)} scaleTo={0.98}>
+      <LinearGradient colors={["#43101F", "#1F1218", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.recommend}>
+        <View style={styles.recommendIcon}>
+          <Ionicons name="gift-outline" size={22} color={color.onBrand} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T variant="bodyStrong">¿Conocés a alguien que busca auto?</T>
+          <T variant="caption" tone="muted">Recomendanos con un mensaje. Le llega el WhatsApp de la agencia.</T>
+        </View>
+        <Ionicons name="share-social-outline" size={20} color={color.accent} />
+      </LinearGradient>
+    </PressScale>
+  );
+}
+
+function Footer() {
+  return (
+    <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
+      <Image source={require("../../../assets/logo-dark.png")} style={{ width: 120, height: 35, opacity: 0.85 }} resizeMode="contain" accessibilityLabel={AGENCIA.nombre} />
+      <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""} · beta</T>
+    </View>
+  );
+}
+
+/** Notificaciones: activarlas, o ver que ya están. */
+function PushRow({ state, enable }: ReturnType<typeof usePush>) {
+  if (state === "on") return <ListRow icon="notifications-outline" iconTone="success" title="Notificaciones" subtitle="Service, VTV, cuota y respuestas" value="Activadas" />;
+  return (
+    <ListRow
+      icon="notifications-off-outline"
+      iconTone="warning"
+      title="Activar notificaciones"
+      subtitle={state === "blocked" ? "Están apagadas: se activan en los ajustes del celular" : "Para avisarte del service, la VTV y las respuestas"}
+      onPress={() => void enable()}
+    />
+  );
+}
+
 export default function Cuenta() {
+  const { signedIn } = useSession();
+  return signedIn ? <ClientAccount /> : <GuestAccount />;
+}
+
+function GuestAccount() {
+  const { favorites } = useSession();
+  return (
+    <Screen>
+      <View style={{ gap: space.lg, paddingTop: space.sm }}>
+        <View style={{ gap: space.xs }}>
+          <T variant="title">Todavía no ingresaste</T>
+          <T tone="muted">Si ya compraste con nosotros, entrá con tu cuenta y tenés la libreta del auto, los avisos y tus consultas.</T>
+        </View>
+        <Row gap={space.md}>
+          <Button size="md" title="Ingresar" style={{ flex: 1 }} onPress={() => router.push("/ingresar")} />
+          <Button size="md" variant="secondary" title="Usar código" style={{ flex: 1 }} onPress={() => router.push("/activar")} />
+        </Row>
+      </View>
+
+      <ListGroup>
+        <ListRow icon="heart-outline" title="Favoritos" subtitle="Quedan guardados en este celular" value={favorites.length ? String(favorites.length) : undefined} onPress={() => router.push("/favoritos")} />
+        <ListRow icon="call-outline" title="Que me llame un vendedor" onPress={() => router.push("/contacto")} />
+        {canWhatsApp() ? <ListRow icon="logo-whatsapp" iconTone="success" title="Escribinos por WhatsApp" onPress={() => void openWhatsApp("Hola, les escribo desde Mi JD.")} /> : null}
+        {SUCURSALES.length ? <ListRow icon="location-outline" title="Sucursales y horarios" onPress={() => router.push("/sucursales")} /> : null}
+      </ListGroup>
+
+      <Footer />
+    </Screen>
+  );
+}
+
+function ClientAccount() {
   const { me, signOut, unread } = useSession();
   const biometric = useBiometricSetting();
+  const push = usePush();
   const client = me?.client;
   const favorites = me?.favorites.length ?? 0;
   const searches = me?.busquedas?.length ?? 0;
@@ -80,25 +154,15 @@ export default function Cuenta() {
         </View>
       </Row>
 
-      <PressScale label="Recomendá Jesús Díaz" onPress={() => void recommend(client?.nombre ?? "")} scaleTo={0.98}>
-        <LinearGradient colors={["#43101F", "#1F1218", color.surface]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.recommend}>
-          <View style={styles.recommendIcon}>
-            <Ionicons name="gift-outline" size={22} color={color.onBrand} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <T variant="bodyStrong">¿Conocés a alguien que busca auto?</T>
-            <T variant="caption" tone="muted">Recomendanos con un mensaje. Le llega el WhatsApp de la agencia.</T>
-          </View>
-          <Ionicons name="share-social-outline" size={20} color={color.accent} />
-        </LinearGradient>
-      </PressScale>
+      <Recommend name={client?.nombre ?? ""} />
 
       <Section title="Lo tuyo">
         <ListGroup>
-          <ListRow icon="notifications-outline" title="Recordatorios" subtitle="Service, VTV, cuotas" onPress={() => router.push("/recordatorios")} />
+          <ListRow icon="alarm-outline" title="Recordatorios" subtitle="Service, VTV, cuotas" onPress={() => router.push("/recordatorios")} />
           <ListRow icon="heart-outline" title="Favoritos" value={favorites ? String(favorites) : undefined} onPress={() => router.push("/favoritos")} />
           <ListRow icon="notifications-circle-outline" title="Búsquedas guardadas" subtitle="Te avisamos cuando entra un auto así" value={searches ? String(searches) : undefined} onPress={() => router.push("/busquedas")} />
           <ListRow icon="chatbubbles-outline" title="Mis consultas" value={unread.length ? `${unread.length} ${unread.length === 1 ? "nueva" : "nuevas"}` : undefined} onPress={() => router.navigate("/(tabs)/consultas")} />
+          {push.state && push.state !== "unavailable" ? <PushRow {...push} /> : null}
         </ListGroup>
       </Section>
 
@@ -144,10 +208,7 @@ export default function Cuenta() {
         </ListGroup>
       </Section>
 
-      <View style={{ alignItems: "center", gap: space.sm, paddingTop: space.md }}>
-        <Image source={require("../../../assets/logo-dark.png")} style={{ width: 120, height: 35, opacity: 0.85 }} resizeMode="contain" accessibilityLabel={AGENCIA.nombre} />
-        <T variant="caption" tone="faint">Mi JD {Constants.expoConfig?.version ?? ""} · beta</T>
-      </View>
+      <Footer />
     </Screen>
   );
 }

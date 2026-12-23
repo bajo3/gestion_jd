@@ -67,6 +67,18 @@ export function relative(value: string | null | undefined) {
   return dateShort(value);
 }
 
+/** De cuándo es algo: "de hoy a las 14:30", "de ayer a las 9:05" o "del 12 mar 2026". */
+export function savedAt(iso: string, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "de antes";
+  const start = (v: Date) => new Date(v.getFullYear(), v.getMonth(), v.getDate()).getTime();
+  const days = Math.round((start(now) - start(d)) / 86400000);
+  const time = `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+  if (days <= 0) return `de hoy a las ${time}`;
+  if (days === 1) return `de ayer a las ${time}`;
+  return `del ${dateShort(iso)}`;
+}
+
 export function today() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);

@@ -13,9 +13,8 @@ import { color, radius, space } from "@/theme";
  * instalada con la que la agencia cargó en CRM > MI-JD > Configuración.
  */
 export function UpdateBanner() {
-  const { me } = useSession();
+  const { config } = useSession();
   const { isUpdatePending } = Updates.useUpdates();
-  const config = me?.config;
 
   const installed = Updates.isEnabled ? Updates.runtimeVersion : null;
   const needsApk = Platform.OS === "android" && Boolean(config?.apk_url) && isOlderVersion(installed, config?.apk_version);

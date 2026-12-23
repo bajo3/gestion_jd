@@ -36,11 +36,13 @@ function message(row) {
 export default handler(["POST"], async (request) => {
   const id = text(body(request).request_id, 60);
   if (!id) throw new HttpError(400, "Falta la solicitud.");
-  const rows = await db(`gestion_jd_client_requests?id=eq.${enc(id)}&select=id,client_id,tipo,estado,price_list_id,respuesta,updated_at`);
+  const rows = await db(`gestion_jd_client_requests?id=eq.${enc(id)}&select=id,client_id,tipo,estado,price_list_id,respuesta,datos,updated_at`);
   const row = rows?.[0];
   if (!row || !row.respuesta) throw new HttpError(404, "La solicitud no tiene respuesta.");
   if (Date.now() - new Date(row.updated_at).getTime() > 10 * 60000) return { sent: 0 };
-  const hash = createHash("sha256").update(`${row.id}:${row.respuesta}`).digest("hex").slice(0, 32);
+  // Con ida y vuelta, el mismo texto ("Dale") en otra vuelta es una respuesta nueva.
+  const turno = Array.isArray(row.datos?.hilo) ? `${row.datos.hilo.length}:` : "";
+  const hash = createHash("sha256").update(`${row.id}:${turno}${row.respuesta}`).digest("hex").slice(0, 32);
   if (Date.now() >= sinColumnaHasta) {
     try {
       const claimed = await db(`gestion_jd_client_requests?id=eq.${enc(id)}&or=(aviso_hash.is.null,aviso_hash.neq.${hash})`, {

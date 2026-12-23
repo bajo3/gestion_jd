@@ -168,7 +168,6 @@ function readToken(request) {
   }
 }
 
-/** Devuelve { clientId, account } o tira 401. */
 /** Cliente de la sesion si vino un token valido; si no, null (para endpoints sin sesion obligatoria). */
 export function optionalClientId(request) {
   return readToken(request)?.c ?? null;
@@ -179,6 +178,7 @@ export function isMissingSchema(err) {
   return /42P01|42703|PGRST20[045]|does not exist|Could not find/i.test(String(err?.detail ?? err?.message ?? ""));
 }
 
+/** Devuelve { clientId, account } o tira 401. */
 export async function requireClient(request) {
   const session = readToken(request);
   if (!session) throw new HttpError(401, "Tu sesion vencio. Volve a ingresar.");
@@ -318,18 +318,21 @@ export async function assertOwnsVehicle(clientId, vehicleId) {
   if (!ids.includes(vehicleId)) throw new HttpError(403, "Ese auto no esta asociado a tu cuenta.");
 }
 
-/** Sube una foto en data URL (jpeg/png/webp) y devuelve su storage_path. */
-export async function uploadPhoto(clientId, dataUrl) {
+/**
+ * Sube una foto en data URL (jpeg/png/webp) y devuelve su storage_path. Con name queda en esa
+ * ruta fija y pisa la anterior (foto del auto); sin name, en una ruta nueva.
+ */
+export async function uploadPhoto(clientId, dataUrl, { name } = {}) {
   const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ""));
   if (!match) throw new HttpError(400, "La foto no tiene un formato valido.");
   const bytes = Buffer.from(match[2], "base64");
   if (bytes.length > MAX_PHOTO_BYTES) throw new HttpError(413, "La foto es demasiado grande.");
   const ext = match[1].split("/")[1].replace("jpeg", "jpg");
-  const path = `mi-jd/${clientId}/${randomUUID()}.${ext}`;
+  const path = `mi-jd/${clientId}/${name || `${randomUUID()}.${ext}`}`;
   const { supabaseUrl } = getConfig();
   const response = await fetch(`${supabaseUrl}/storage/v1/object/${BUCKET}/${path}`, {
     method: "POST",
-    headers: serviceHeaders({ "Content-Type": match[1], "x-upsert": "false" }),
+    headers: serviceHeaders({ "Content-Type": match[1], "x-upsert": name ? "true" : "false" }),
     body: bytes,
   });
   if (!response.ok) {
@@ -349,6 +352,31 @@ export async function removePhotos(paths) {
     headers: serviceHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify({ prefixes: list }),
   }).catch((err) => console.error("[mi-jd] limpiar fotos", err));
+}
+
+export const carPhotoName = (vehicleId) => `auto-${vehicleId}.jpg`;
+
+/**
+ * Fotos que el cliente le puso a sus autos: { [vehicleId]: { path, key } }. No hay columna para
+ * esto: la ruta es fija por auto y se pregunta al storage cuales existen. key cambia con cada
+ * foto nueva, para que la app no siga mostrando la anterior.
+ */
+export async function carPhotos(clientId) {
+  const { supabaseUrl } = getConfig();
+  const folder = `mi-jd/${clientId}`;
+  const response = await fetch(`${supabaseUrl}/storage/v1/object/list/${BUCKET}`, {
+    method: "POST",
+    headers: serviceHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ prefix: folder, search: "auto-", limit: 100 }),
+  }).catch(() => null);
+  if (!response?.ok) return {};
+  const files = await response.json().catch(() => []);
+  const out = {};
+  for (const file of Array.isArray(files) ? files : []) {
+    const vehicleId = /^auto-(.+)\.jpg$/.exec(String(file?.name ?? ""))?.[1];
+    if (vehicleId) out[vehicleId] = { path: `${folder}/${file.name}`, key: `${vehicleId}-${Date.parse(file.updated_at) || 0}` };
+  }
+  return out;
 }
 
 /** Links firmados (1 hora) para paths del bucket. Devuelve { [path]: url }. */

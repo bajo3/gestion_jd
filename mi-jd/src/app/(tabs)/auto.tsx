@@ -7,8 +7,12 @@ import { currentKm, remindersFor } from "@/lib/reminders";
 import { dateShort, km, money, RECORD_ICONS, RECORD_LABELS, vehicleName } from "@/lib/format";
 import { shareServiceBookPdf } from "@/lib/pdf";
 import type { ServiceRecord, Vehicle } from "@/lib/types";
+import { CarPhoto, useCarPhoto } from "@/components/CarPhoto";
+import { CarStats } from "@/components/CarStats";
+import { OfflineNotice } from "@/components/OfflineNotice";
 import { ReminderCard } from "@/components/ReminderCard";
 import { VehiclePicker } from "@/components/VehiclePicker";
+import { Expenses } from "@/components/Expenses";
 import { ServiceProgress } from "@/components/ServiceProgress";
 import { Plate } from "@/components/Plate";
 import { Photo } from "@/components/Photo";
@@ -56,6 +60,7 @@ export default function MiAuto() {
   const [pdfError, setPdfError] = useState("");
   const [pdfLoading, setPdfLoading] = useState(false);
   const [viewer, setViewer] = useState<string | null>(null);
+  const photo = useCarPhoto(vehicle);
 
   if (!vehicle) {
     return (
@@ -92,7 +97,9 @@ export default function MiAuto() {
   return (
     <Screen refreshing={loading} onRefresh={() => void refresh()}>
       <View style={{ gap: space.md, paddingTop: space.sm }}>
+        <OfflineNotice />
         <VehiclePicker />
+        <CarPhoto vehicle={vehicle} onChange={photo.choose} onView={() => setViewer(vehicle.photo_url ?? null)} busy={photo.busy} />
         <Row style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
           <View style={{ flex: 1 }}>
             <T variant="micro" tone="faint">{[vehicle.brand, vehicle.year].filter(Boolean).join(" · ").toUpperCase()}</T>
@@ -124,6 +131,8 @@ export default function MiAuto() {
       </Surface>
       </FadeIn>
 
+      <CarStats vehicle={vehicle} />
+
       {reminders.length ? <Section title="Recordatorios">{reminders.map((r) => <ReminderCard key={r.id} reminder={r} />)}</Section> : null}
 
       <Section title="Libreta" action={vehicle.records.length ? (pdfLoading ? "Generando…" : "Exportar PDF") : undefined} onAction={pdfLoading ? undefined : exportPdf}>
@@ -152,6 +161,8 @@ export default function MiAuto() {
         />
       </Section>
 
+      <Expenses vehicle={vehicle} />
+
       <Section title="Datos del auto">
         <ListGroup>
           {details.filter(([, v]) => v).map(([label, value]) => <ListRow key={label} title={label} value={String(value)} />)}
@@ -175,6 +186,7 @@ export default function MiAuto() {
       ) : null}
 
       <PhotoViewer photos={viewer ? [viewer] : []} start={viewer ? 0 : null} onClose={() => setViewer(null)} />
+      {photo.sheet}
     </Screen>
   );
 }

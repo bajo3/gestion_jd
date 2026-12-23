@@ -15,41 +15,44 @@ const TONES: Record<ServiceStatus["level"], [string, string]> = {
 };
 
 /** Lo que va en el centro: los km o el tiempo que faltan, lo que este mas cerca. */
-function centerText(status: ServiceStatus): { value: string; unit: string } {
-  if (status.level === "vencido") return { value: "¡Ya!", unit: "toca service" };
+function centerText(status: ServiceStatus): { top: string; value: string; unit: string } {
+  if (status.level === "vencido") return { top: "", value: "¡Ya!", unit: "toca service" };
   if (status.by === "km" && status.kmLeft !== null) {
-    return { value: miles(status.kmLeft), unit: "km" };
+    return { top: status.kmLeft === 1 ? "falta" : "faltan", value: miles(status.kmLeft), unit: "km" };
   }
   if (status.days > 60) {
     const months = Math.round(status.days / 30.44);
-    return { value: String(months), unit: months === 1 ? "mes" : "meses" };
+    return { top: "faltan", value: String(months), unit: "meses" };
   }
-  return { value: String(Math.max(status.days, 0)), unit: status.days === 1 ? "día" : "días" };
+  return { top: status.days === 1 ? "falta" : "faltan", value: String(Math.max(status.days, 0)), unit: status.days === 1 ? "día" : "días" };
 }
 
-/** Anillo del proximo service: se llena con lo que queda del intervalo y se anima al entrar. */
+/**
+ * Anillo del proximo service: se llena a medida que se acerca, igual que la barra de Mi auto y
+ * Recordatorios (ServiceProgress). Lleno = toca service.
+ */
 export function ServiceRing({ status, size = 128 }: { status: ServiceStatus; size?: number }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   const reduce = useReducedMotion();
   const stroke = 11;
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;
-  const remaining = status.level === "vencido" ? 1 : Math.max(0.04, 1 - status.progress);
-  const value = useRef(new Animated.Value(reduce ? remaining : 0)).current;
+  const used = status.level === "vencido" ? 1 : Math.max(0.04, status.progress);
+  const value = useRef(new Animated.Value(reduce ? used : 0)).current;
 
   useEffect(() => {
     if (reduce) {
-      value.setValue(remaining);
+      value.setValue(used);
       return;
     }
-    const anim = Animated.timing(value, { toValue: remaining, duration: 1100, delay: 220, easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    const anim = Animated.timing(value, { toValue: used, duration: 1100, delay: 220, easing: Easing.out(Easing.cubic), useNativeDriver: false });
     anim.start();
     return () => anim.stop();
-  }, [remaining, reduce, value]);
+  }, [used, reduce, value]);
 
   const [from, to] = TONES[status.level];
   const center = centerText(status);
-  const big = center.value.length > 5 ? size * 0.2 : size * 0.25;
+  const big = center.value.length > 5 ? size * 0.19 : size * 0.24;
 
   return (
     <View style={{ width: size, height: size }} accessibilityRole="progressbar" accessibilityLabel={`${status.title}: ${status.detail}`}>
@@ -74,10 +77,11 @@ export function ServiceRing({ status, size = 128 }: { status: ServiceStatus; siz
         />
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
+        {center.top ? <Text style={[type.caption, { color: color.textMuted, lineHeight: 15 }]} maxFontSizeMultiplier={1.1}>{center.top}</Text> : null}
         <Text style={{ fontFamily: font.displayHeavy, fontSize: big, lineHeight: big * 1.08, color: color.text }} maxFontSizeMultiplier={1.1}>
           {center.value}
         </Text>
-        <Text style={[type.caption, { color: color.textMuted }]} maxFontSizeMultiplier={1.2}>{center.unit}</Text>
+        <Text style={[type.caption, { color: color.textMuted, lineHeight: 16 }]} maxFontSizeMultiplier={1.1}>{center.unit}</Text>
       </View>
     </View>
   );

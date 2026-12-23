@@ -51,6 +51,9 @@ export type ConsignmentData = {
   precio: number;
   moneda: "USD" | "ARS";
 };
+
+/** Un mensaje anterior de la conversación. La última respuesta de la agencia va en `respuesta`. */
+export type RequestMessage = { de: "agencia" | "cliente"; texto: string; at: string };
 export type ClientRequestState = "nueva" | "en_curso" | "resuelta" | "descartada";
 
 export const CLIENT_REQUEST_LABELS: Record<ClientRequestType, string> = {
@@ -72,7 +75,7 @@ export type ClientRequest = {
   mensaje: string | null;
   kilometros: number | null;
   fotos: string[];
-  datos?: ConsignmentData | null;
+  datos?: (ConsignmentData & { hilo?: RequestMessage[] }) | null;
   respuesta: string | null;
   notas_internas: string | null;
   asignado_a: string | null;

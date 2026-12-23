@@ -29,12 +29,15 @@ function Placeholder({ style, brand }: { style?: StyleProp<ViewStyle>; brand: bo
 /** Foto con fundido mientras carga; sin URL (o si falla) muestra el fondo de marca. */
 export function Photo({
   uri,
+  cacheKey,
   style,
   contentFit = "cover",
   priority,
   brand = false,
 }: {
   uri?: string | null;
+  /** Para links que vencen: la foto queda guardada con esta clave y se ve igual sin señal. */
+  cacheKey?: string | null;
   style?: StyleProp<ImageStyle & ViewStyle>;
   contentFit?: "cover" | "contain";
   priority?: "low" | "normal" | "high";
@@ -45,13 +48,13 @@ export function Photo({
   if (!uri || failed === uri) return <Placeholder style={style as StyleProp<ViewStyle>} brand={brand} />;
   return (
     <Image
-      source={{ uri }}
+      source={{ uri, ...(cacheKey ? { cacheKey } : {}) }}
       style={[{ backgroundColor: color.elevated }, style]}
       contentFit={contentFit}
       transition={220}
       cachePolicy="memory-disk"
       priority={priority}
-      recyclingKey={uri}
+      recyclingKey={cacheKey || uri}
       onError={() => setFailed(uri)}
       accessibilityIgnoresInvertColors
     />

@@ -14,7 +14,9 @@ function icon(active: IconName, idle: IconName) {
 }
 
 export default function TabsLayout() {
-  const { unread } = useSession();
+  const { unread, signedIn } = useSession();
+  // Sin cuenta no hay auto ni consultas: esas pestañas no aparecen.
+  const own = signedIn ? undefined : null;
   const insets = useSafeAreaInsets();
   return (
     <Tabs
@@ -36,12 +38,13 @@ export default function TabsLayout() {
       screenListeners={{ tabPress: () => haptic.select() }}
     >
       <Tabs.Screen name="index" options={{ title: "Inicio", tabBarIcon: icon("home", "home-outline") }} />
-      <Tabs.Screen name="auto" options={{ title: "Mi auto", tabBarIcon: icon("car-sport", "car-sport-outline") }} />
+      <Tabs.Screen name="auto" options={{ title: "Mi auto", href: own, tabBarIcon: icon("car-sport", "car-sport-outline") }} />
       <Tabs.Screen name="catalogo" options={{ title: "Catálogo", tabBarIcon: icon("search", "search-outline") }} />
       <Tabs.Screen
         name="consultas"
         options={{
           title: "Consultas",
+          href: own,
           tabBarIcon: icon("chatbubbles", "chatbubbles-outline"),
           tabBarBadge: unread.length ? unread.length : undefined,
         }}

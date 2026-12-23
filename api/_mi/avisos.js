@@ -3,6 +3,7 @@
 //   2. Entró una unidad que coincide con una búsqueda guardada ("avisame cuando entre una Hilux").
 // Sin la migracion 20261210c no hace nada.
 import { db, enc, isMissingSchema, sendPush, soldUnitIds } from "./lib.js";
+import { itemTitle } from "./unidades.js";
 
 /** Igual que el buscador del catálogo de la app (mi-jd/src/app/(tabs)/catalogo.tsx). */
 export function normalize(value) {
@@ -16,20 +17,14 @@ export function matchesSearch(item, search) {
   return words.every((w) => haystack.includes(w));
 }
 
-const price = (item) => item.cash_price ?? item.list_price ?? null;
+export const price = (item) => item.cash_price ?? item.list_price ?? null;
 
-function miles(n) {
+export function miles(n) {
   return String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 }
 
-function money(value, currency) {
+export function money(value, currency) {
   return `${currency === "USD" ? "US$" : "$"} ${miles(value)}`;
-}
-
-function title(item) {
-  const brand = String(item.brand ?? "").trim();
-  const name = brand ? brand.charAt(0) + brand.slice(1).toLowerCase() : "";
-  return [name, item.unit, item.year_label].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -61,7 +56,7 @@ export function priceDropNotices(favorites, items) {
       const { item, before, now } = drops[0];
       return {
         clientId,
-        title: `Bajó de precio: ${title(item)}`,
+        title: `Bajó de precio: ${itemTitle(item)}`,
         body: `Ahora ${money(now, item.currency)} (antes ${money(before, item.currency)}).`,
         data: { unit: item.id },
       };
@@ -69,7 +64,7 @@ export function priceDropNotices(favorites, items) {
     return {
       clientId,
       title: `Bajaron ${drops.length} autos que guardaste`,
-      body: drops.map((d) => `${title(d.item)}: ${money(d.now, d.item.currency)}`).join(" · "),
+      body: drops.map((d) => `${itemTitle(d.item)}: ${money(d.now, d.item.currency)}`).join(" · "),
       data: { screen: "favoritos" },
     };
   });
@@ -88,8 +83,8 @@ export function searchNotices(searches, items) {
       search,
       clientId: search.client_id,
       count: found.length,
-      title: found.length === 1 ? `Entró: ${title(found[0])}` : `Entraron ${found.length} autos de "${label}"`,
-      body: found.length === 1 ? `Coincide con tu búsqueda "${label}". ${price(found[0]) ? money(price(found[0]), found[0].currency) : "Consultá el precio"}.` : found.slice(0, 3).map(title).join(" · "),
+      title: found.length === 1 ? `Entró: ${itemTitle(found[0])}` : `Entraron ${found.length} autos de "${label}"`,
+      body: found.length === 1 ? `Coincide con tu búsqueda "${label}". ${price(found[0]) ? money(price(found[0]), found[0].currency) : "Consultá el precio"}.` : found.slice(0, 3).map(itemTitle).join(" · "),
       data: found.length === 1 ? { unit: found[0].id } : { screen: "catalogo", q: search.texto, marca: search.marca },
     });
   }

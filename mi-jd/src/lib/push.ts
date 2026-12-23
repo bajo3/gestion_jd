@@ -23,15 +23,29 @@ function projectId() {
   );
 }
 
+/** En Expo Go, en emuladores o sin proyecto de EAS no hay avisos: la app funciona igual, sin ellos. */
+function available() {
+  return Device.isDevice && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient && Boolean(projectId());
+}
+
+/** "on": llegan. "ask": se puede pedir permiso. "blocked": solo se activan desde los ajustes del celular. */
+export type PushState = "unavailable" | "on" | "ask" | "blocked";
+
+export async function pushState(): Promise<PushState> {
+  if (!available()) return "unavailable";
+  const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  if (status === "granted") return "on";
+  return canAskAgain ? "ask" : "blocked";
+}
+
 /**
- * Registra el celular para recibir avisos (respuestas de la agencia).
- * No hace nada en Expo Go, en emuladores o si la app todavia no tiene proyecto de EAS:
- * en esos casos la app funciona igual, solo que sin avisos.
+ * Registra el celular para recibir avisos (respuestas, recordatorios, bajas de precio).
+ * El permiso se pide solo con ask: true, desde la bienvenida o desde Cuenta, donde se explica
+ * para que es. Al abrir la app se llama sin pedir nada.
  */
-export async function registerPush() {
-  if (!Device.isDevice || Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return null;
+export async function registerPush({ ask = false }: { ask?: boolean } = {}) {
   const id = projectId();
-  if (!id) return null;
+  if (!available() || !id) return null;
 
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
@@ -41,7 +55,7 @@ export async function registerPush() {
     });
   }
   let { status } = await Notifications.getPermissionsAsync();
-  if (status !== "granted") status = (await Notifications.requestPermissionsAsync()).status;
+  if (status !== "granted" && ask) status = (await Notifications.requestPermissionsAsync()).status;
   if (status !== "granted") return null;
 
   const token = (await Notifications.getExpoPushTokenAsync({ projectId: id })).data;

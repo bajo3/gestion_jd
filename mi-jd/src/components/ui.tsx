@@ -570,8 +570,8 @@ export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: 
   );
 }
 
-export function ProgressBar({ value, tone = "default" }: { value: number; tone?: "default" | "warning" | "danger" }) {
-  const fill = tone === "danger" ? color.danger : tone === "warning" ? color.warning : color.text;
+export function ProgressBar({ value, tone = "default" }: { value: number; tone?: "default" | "success" | "warning" | "danger" }) {
+  const fill = tone === "danger" ? color.danger : tone === "warning" ? color.warning : tone === "success" ? color.success : color.text;
   const target = Math.max(0.03, Math.min(1, value));
   const reduce = useReducedMotion();
   const anim = useRef(new Animated.Value(0)).current;
@@ -701,7 +701,7 @@ export const s = StyleSheet.create({
     borderColor: color.line,
   },
   chipActive: { backgroundColor: color.brand, borderColor: color.brand },
-  segmented: { flexDirection: "row", backgroundColor: color.surface, borderRadius: radius.md, padding: 4, gap: 4 },
+  segmented: { flexDirection: "row", backgroundColor: color.elevated, borderRadius: radius.md, padding: 4, gap: 4 },
   segment: { flex: 1, minHeight: 40, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
   segmentActive: { backgroundColor: color.brand },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },

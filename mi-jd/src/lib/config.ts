@@ -12,6 +12,11 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; agenciaW
 /** Donde estan los endpoints /api/mi/* (proyecto de Vercel del CRM). */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || extra.apiUrl || "").replace(/\/$/, "");
 
+/** Link para compartir una unidad: la muestra en cualquier celular y la abre en Mi JD (api/_mi/ver.js). */
+export function unitLink(id: string) {
+  return `${API_URL}/u/${encodeURIComponent(id)}`;
+}
+
 /** WhatsApp de respaldo (del build) si la agencia todavia no cargo uno en el CRM. */
 const FALLBACK_WHATSAPP = process.env.EXPO_PUBLIC_AGENCIA_WHATSAPP || extra.agenciaWhatsapp || "";
 

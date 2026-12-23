@@ -1,4 +1,5 @@
 // POST /api/mi/solicitudes { tipo, vehicle_id?, price_list_id?, mensaje, kilometros, fotos[], datos? }
+// POST /api/mi/solicitudes { request_id, mensaje } -> contesta dentro de una solicitud ya hecha.
 // datos para "consignacion": { marca, modelo, version, anio, km, color, combustible, caja, precio, moneda }
 // y para "problema" (boton Reportar un problema, beta): { seccion, plataforma, sistema, modelo, version_app, build }
 import { HttpError, assertOwnsVehicle, body, db, enc, handler, int, removePhotos, requireClient, soldUnitIds, text, uploadPhoto } from "./lib.js";
@@ -49,9 +50,48 @@ function problemLine(datos) {
   return [datos.sistema, datos.modelo, app, datos.seccion].filter(Boolean).join(" · ");
 }
 
+const MAX_HILO = 60;
+
+/**
+ * El cliente contesta (o agrega algo) en una solicitud suya. La conversacion vieja se guarda en
+ * datos.hilo = [{ de: "agencia" | "cliente", texto, at }]: la respuesta que habia pasa ahi, queda
+ * respuesta = null y la solicitud vuelve a "nueva" para que la vea el vendedor.
+ */
+async function reply(clientId, requestId, input) {
+  const texto = text(input.mensaje, 2000);
+  if (!texto) throw new HttpError(400, "Escribí tu respuesta.");
+  const where = `gestion_jd_client_requests?id=eq.${enc(requestId)}&client_id=eq.${enc(clientId)}`;
+  // El PATCH solo entra si nadie toco la solicitud en el medio (el vendedor puede estar
+  // respondiendo justo ahora); si paso, se arma de nuevo con lo ultimo.
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const rows = await db(`${where}&select=id,estado,respuesta,datos,updated_at`);
+    const row = rows?.[0];
+    if (!row) throw new HttpError(404, "No encontramos esa consulta.");
+    const datos = row.datos && typeof row.datos === "object" ? row.datos : {};
+    const hilo = Array.isArray(datos.hilo) ? datos.hilo : [];
+    if (hilo.length >= MAX_HILO) throw new HttpError(400, "Esta conversación ya es muy larga. Mandanos una consulta nueva.");
+    const now = new Date().toISOString();
+    const next = [
+      ...hilo,
+      ...(row.respuesta ? [{ de: "agencia", texto: row.respuesta, at: row.updated_at }] : []),
+      { de: "cliente", texto, at: now },
+    ];
+    const updated = await db(`${where}&updated_at=eq.${enc(row.updated_at)}`, {
+      method: "PATCH",
+      prefer: "return=representation",
+      body: { datos: { ...datos, hilo: next }, respuesta: null, estado: "nueva", updated_at: now },
+    });
+    if (updated?.length) return { request: { id: row.id, estado: "nueva", updated_at: now } };
+  }
+  throw new HttpError(409, "Justo te están respondiendo. Actualizá y probá de nuevo.");
+}
+
 export default handler(["POST"], async (request) => {
   const { clientId } = await requireClient(request);
   const input = body(request);
+  const requestId = text(input.request_id, 60);
+  if (requestId) return reply(clientId, requestId, input);
+
   const tipo = input.tipo;
   if (!TIPOS.includes(tipo)) throw new HttpError(400, "Tipo de consulta invalido.");
 

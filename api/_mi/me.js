@@ -1,5 +1,5 @@
 // GET /api/mi/me -> todo lo que la app necesita del cliente de la sesion.
-import { agencyConfig, clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
+import { agencyConfig, carPhotos, clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
 
 const VEHICLE_FIELDS = [
   "id", "brand", "model", "license_plate", "year", "vin", "color", "kilometers", "exit_date",
@@ -29,13 +29,14 @@ async function savedSearches(clientId) {
 
 export default handler(["GET"], async (request) => {
   const { clientId } = await requireClient(request);
-  const [clients, vehicleIds, requests, favorites, config, busquedas] = await Promise.all([
+  const [clients, vehicleIds, requests, favorites, config, busquedas, autoFotos] = await Promise.all([
     db(`gestion_jd_clients?id=eq.${enc(clientId)}&select=id,nombre,dni,email,celular,telefono,fecha_nacimiento`),
     clientVehicleIds(clientId),
     clientRequests(clientId),
     db(`gestion_jd_favorites?client_id=eq.${enc(clientId)}&select=price_list_id,precio_al_guardar,created_at`),
     agencyConfig(),
     savedSearches(clientId),
+    carPhotos(clientId),
   ]);
 
   let vehicles = [];
@@ -50,7 +51,7 @@ export default handler(["GET"], async (request) => {
     ]);
   }
 
-  const signed = await signPaths((records || []).map((r) => r.storage_path));
+  const signed = await signPaths([...(records || []).map((r) => r.storage_path), ...vehicleIds.map((id) => autoFotos[id]?.path)]);
   const operationsByVehicle = new Map();
   if (vehicleIds.length) {
     const ops = await db(`gestion_jd_operations?client_id=eq.${enc(clientId)}&status=eq.finalizada&select=vehicle_id,fecha,data`);
@@ -62,6 +63,8 @@ export default handler(["GET"], async (request) => {
     vehicles: (vehicles || []).map((vehicle) => ({
       ...vehicle,
       delivered_at: operationsByVehicle.get(vehicle.id) || vehicle.exit_date || null,
+      photo_url: signed[autoFotos[vehicle.id]?.path] || null,
+      photo_key: autoFotos[vehicle.id]?.key || null,
       records: (records || [])
         .filter((r) => r.vehicle_id === vehicle.id)
         .map(({ storage_path, ...r }) => ({ ...r, photo_url: storage_path ? signed[storage_path] || null : null })),
