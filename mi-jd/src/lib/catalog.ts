@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
+import { api, isOffline } from "./api";
 import { catalogPrice } from "./config";
 import { referencePrice } from "./filters";
 import { money } from "./format";
 import { keepPublished } from "./lists";
+import { readSaved, writeSaved } from "./offline";
 import { isZeroKm, specParts, unitTitle, yearValue } from "./units";
 import type { CatalogItem, Favorite } from "./types";
 
@@ -11,14 +12,25 @@ export { referencePrice, SORT_LABELS, sortCatalog, type SortKey } from "./filter
 export { brandLabel } from "./units";
 
 let cache: CatalogItem[] | null = null;
+/** true si lo de cache vino del servidor en esta apertura (y no del guardado). */
+let fresh = false;
 let inflight: Promise<CatalogItem[]> | null = null;
 const listeners = new Set<(items: CatalogItem[]) => void>();
+
+// Lo guardado se muestra enseguida, mientras llega lo nuevo (o si no hay señal).
+const restored = readSaved<CatalogItem[]>("catalogo").then((saved) => {
+  if (cache || !saved?.data.length) return;
+  cache = saved.data;
+  listeners.forEach((fn) => fn(saved.data));
+});
 
 function fetchCatalog() {
   inflight ??= api
     .catalogo()
     .then((res) => {
       cache = res.items;
+      fresh = true;
+      void writeSaved("catalogo", res.items);
       keepPublished(new Set(res.items.map((i) => i.id)));
       listeners.forEach((fn) => fn(res.items));
       return res.items;
@@ -46,12 +58,16 @@ export function useCatalog() {
     setLoading(true);
     return fetchCatalog()
       .then(() => setError(""))
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : "No pudimos cargar el catálogo."))
+      .catch(async (err: unknown) => {
+        await restored;
+        // Sin señal pero con catálogo guardado: alcanza con el aviso de la pantalla (OfflineNotice).
+        setError(isOffline(err) && cache ? "" : err instanceof Error ? err.message : "No pudimos cargar el catálogo.");
+      })
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (!cache) void reload();
+    if (!fresh) void reload();
   }, [reload]);
 
   return { items, loading, error, reload };

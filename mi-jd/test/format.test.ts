@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { kmLabel, money } from "../src/lib/format.ts";
+import { kmLabel, money, savedAt } from "../src/lib/format.ts";
 
 test("kmLabel formatea los km que vienen como numero pelado", () => {
   assert.equal(kmLabel("70000"), "70.000 km");
@@ -34,4 +34,12 @@ test("miles agrupa con punto sin depender del Intl del telefono", async () => {
   assert.equal(milesInput("0045"), "45");
   assert.equal(milesInput(""), "");
   assert.equal(onlyDigits("25.000.000"), "25000000");
+});
+
+test("sin conexion se dice de cuando son los datos", () => {
+  const now = new Date(2026, 11, 23, 15, 0);
+  assert.equal(savedAt(new Date(2026, 11, 23, 9, 5).toISOString(), now), "de hoy a las 9:05");
+  assert.equal(savedAt(new Date(2026, 11, 22, 23, 50).toISOString(), now), "de ayer a las 23:50");
+  assert.match(savedAt(new Date(2026, 11, 1, 12).toISOString(), now), /^del /);
+  assert.equal(savedAt("nada", now), "de antes");
 });

@@ -6,6 +6,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { brandLabel, SORT_LABELS, sortCatalog, useCatalog, type SortKey } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
 import { searchLabel, useSavedSearches } from "@/lib/searches";
+import { useSession } from "@/lib/session";
 import { track } from "@/lib/track";
 import { countFilters, matches, mixedCurrencies, NO_FILTERS, type Filters } from "@/lib/filters";
 import { storage } from "@/lib/storage";
@@ -13,6 +14,7 @@ import { colorText, fuelText, gearboxText, unitTitle, versionLabel } from "@/lib
 import { CatalogCard, CatalogMini } from "@/components/CatalogCard";
 import { CompareBar } from "@/components/CompareBar";
 import { FilterSheet } from "@/components/FilterSheet";
+import { OfflineNotice } from "@/components/OfflineNotice";
 import { Button, Chip, ChipRow, EmptyState, IconButton, Notice, Row, SearchField, Sheet, SheetOption, Skeleton, T } from "@/components/ui";
 import { BrandMark, FadeIn } from "@/components/motion";
 import { color, radius, space } from "@/theme";
@@ -23,16 +25,20 @@ function normalize(value: string) {
 
 /** "Avisame cuando entre": aparece al buscar, así el cliente no tiene que volver a mirar. */
 function SaveSearch({ texto, marca }: { texto: string; marca: string }) {
+  const { signedIn } = useSession();
   const { isSaved, save } = useSavedSearches();
   const saved = isSaved(texto, marca);
+  const label = searchLabel({ texto, marca });
+  // Sin cuenta no hay a quién mandarle el aviso: deja el teléfono y lo llaman.
+  const ask = () => (signedIn ? void save(texto, marca) : router.push({ pathname: "/contacto", params: { mensaje: `Busco: ${label}. Avísenme cuando entre uno.` } }));
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, paddingLeft: space.lg, borderRadius: radius.lg, backgroundColor: color.surface }}>
       <Ionicons name={saved ? "notifications" : "notifications-outline"} size={20} color={saved ? color.success : color.accent} />
       <View style={{ flex: 1 }}>
         <T variant="label">{saved ? "Te avisamos cuando entre" : "¿Querés que te avisemos?"}</T>
-        <T variant="caption" tone="muted" numberOfLines={1}>{saved ? `Búsqueda guardada: ${searchLabel({ texto, marca })}` : `Cuando entre "${searchLabel({ texto, marca })}"`}</T>
+        <T variant="caption" tone="muted" numberOfLines={1}>{saved ? `Búsqueda guardada: ${label}` : `Cuando entre "${label}"`}</T>
       </View>
-      {saved ? null : <Button size="md" variant="secondary" title="Avisame" onPress={() => void save(texto, marca)} />}
+      {saved ? null : <Button size="md" variant="secondary" title="Avisame" onPress={ask} />}
     </View>
   );
 }
@@ -136,6 +142,7 @@ export default function Catalogo() {
           ) : null}
         </View>
       </Row>
+      <OfflineNotice />
       <SearchField value={query} onChangeText={setQuery} placeholder="Buscá modelo, versión o año" />
       {brands.length > 1 ? (
         <View style={{ marginRight: -space.xl }}>

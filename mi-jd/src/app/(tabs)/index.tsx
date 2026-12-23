@@ -1,22 +1,26 @@
-import { useMemo } from "react";
-import { FlatList, Image, StyleSheet, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Image, StyleSheet, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSession } from "@/lib/session";
 import { currentKm, remindersFor, serviceStatus } from "@/lib/reminders";
-import { useCatalog, isNew } from "@/lib/catalog";
+import { isNew, sortCatalog, useCatalog } from "@/lib/catalog";
 import { dateShort, greeting, km, relative, REQUEST_LABELS, vehicleName } from "@/lib/format";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { useRecent } from "@/lib/lists";
+import type { Vehicle } from "@/lib/types";
 import { ActionTile } from "@/components/ActionTile";
 import { reminderIcon } from "@/components/ReminderCard";
 import { VehiclePicker } from "@/components/VehiclePicker";
 import { ServiceRing } from "@/components/ServiceRing";
-import { CarStats } from "@/components/CarStats";
+import { useCarPhoto } from "@/components/CarPhoto";
 import { Glow } from "@/components/Glow";
-import { CatalogMini } from "@/components/CatalogCard";
+import { CatalogCarousel } from "@/components/CatalogCarousel";
+import { GuestHome } from "@/components/GuestHome";
+import { OfflineNotice } from "@/components/OfflineNotice";
+import { Photo } from "@/components/Photo";
 import { Plate } from "@/components/Plate";
-import { Button, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen } from "@/components/ui";
+import { Button, Chip, EmptyState, IconButton, ListGroup, ListRow, Notice, Pill, Row, Section, Skeleton, T, Screen } from "@/components/ui";
 import { FadeIn, PressScale } from "@/components/motion";
 import { color, radius, space } from "@/theme";
 import { UpdateBanner } from "@/components/UpdateBanner";
@@ -27,26 +31,91 @@ const PILL = {
   vencido: { label: "VENCIDO", tone: "danger" },
 } as const;
 
-export default function Inicio() {
-  const { me, vehicle, loading, error, refresh, unread } = useSession();
-  const catalog = useCatalog();
-  const firstName = me?.client?.nombre?.split(/\s+/)[0] ?? "";
-  const reminders = vehicle ? remindersFor(vehicle).filter((r) => r.action !== "service" && (r.level !== "info" || r.action === "km")) : [];
-  const urgent = vehicle ? remindersFor(vehicle).some((r) => r.level !== "info") : false;
-  const answered = (me?.requests ?? []).filter((r) => r.respuesta).slice(0, 2);
-  const unreadIds = new Set(unread.map((r) => r.id));
+/** Mas de esto y el catalogo queda muy abajo; el resto esta en Recordatorios. */
+const MAX_REMINDERS = 2;
 
-  const fresh = useMemo(() => {
-    const withDate = catalog.items.filter((i) => i.created_at);
-    const list = withDate.length ? [...withDate].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))) : catalog.items;
-    return list.slice(0, 8);
-  }, [catalog.items]);
-  const anyNew = fresh.some(isNew);
+export default function Inicio() {
+  const { signedIn } = useSession();
+  return signedIn ? <ClientHome /> : <GuestHome />;
+}
+
+/** El auto del cliente: foto, patente y cuanto falta para el service. */
+function CarHero({ vehicle, onPhoto, photoBusy }: { vehicle: Vehicle; onPhoto: () => void; photoBusy: boolean }) {
+  const kmNow = currentKm(vehicle);
+  const status = serviceStatus(vehicle);
+  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ") : "";
+  const hasPhoto = Boolean(vehicle.photo_url);
+  const title = (
+    <Row style={[{ justifyContent: "space-between", alignItems: hasPhoto ? "flex-end" : "flex-start" }, hasPhoto && styles.heroTitle]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <T variant="headline" numberOfLines={2}>{vehicleName({ brand: vehicle.brand, model: vehicle.model })}</T>
+        <T variant="label" tone={hasPhoto ? "default" : "muted"}>{[vehicle.year, kmNow ? km(kmNow) : ""].filter(Boolean).join(" · ")}</T>
+      </View>
+      {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
+    </Row>
+  );
+  return (
+    <PressScale label="Ver mi auto" onPress={() => router.navigate("/(tabs)/auto")} scaleTo={0.985}>
+      <LinearGradient colors={["#3A0E1C", "#1C1218", color.surface]} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.hero}>
+        {hasPhoto ? (
+          <View style={styles.heroPhoto}>
+            <Photo uri={vehicle.photo_url!} cacheKey={vehicle.photo_key} style={StyleSheet.absoluteFill} priority="high" />
+            <LinearGradient colors={["rgba(20,14,17,0)", "rgba(20,14,17,0.92)"]} locations={[0.4, 1]} style={StyleSheet.absoluteFill} />
+            {title}
+          </View>
+        ) : (
+          <>
+            <Glow size={340} style={{ top: -190, right: -150 }} />
+            {title}
+          </>
+        )}
+        {status ? (
+          <Row gap={space.lg} style={{ alignItems: "center" }}>
+            <ServiceRing status={status} size={118} />
+            <View style={{ flex: 1, gap: space.xs, alignItems: "flex-start" }}>
+              <Pill label={PILL[status.level].label} tone={PILL[status.level].tone} />
+              <T variant="label" tone="muted">{status.title}</T>
+              <T variant="label">{status.detail}</T>
+              <T variant="caption" tone="faint">Hasta el {due}</T>
+            </View>
+          </Row>
+        ) : null}
+        {status && status.level !== "ok" ? (
+          <Button
+            size="md"
+            icon="calendar-outline"
+            title="Pedir turno para el service"
+            onPress={() =>
+              router.push({
+                pathname: "/nueva-consulta",
+                params: { tipo: "postventa", mensaje: `Quiero pedir turno para el service${kmNow ? ` (tengo ${km(kmNow)})` : ""}.` },
+              })
+            }
+          />
+        ) : null}
+        {!hasPhoto ? (
+          <Button size="md" variant="ghost" icon="camera-outline" title={photoBusy ? "Subiendo la foto…" : "Ponele una foto a tu auto"} disabled={photoBusy} onPress={onPhoto} />
+        ) : null}
+      </LinearGradient>
+    </PressScale>
+  );
+}
+
+function ClientHome() {
+  const { me, vehicle, loading, error, offlineSince, refresh, unread } = useSession();
+  const catalog = useCatalog();
+  const photo = useCarPhoto(vehicle);
+  const [showSeen, setShowSeen] = useState(false);
+  const firstName = me?.client?.nombre?.split(/\s+/)[0] ?? "";
+  const all = vehicle ? remindersFor(vehicle) : [];
+  // El service ya está en el auto de arriba.
+  const reminders = all.filter((r) => r.action !== "service" && (r.level !== "info" || r.action === "km"));
+  const urgent = all.some((r) => r.level !== "info");
+
+  const newest = useMemo(() => sortCatalog(catalog.items, "ingreso").slice(0, 8), [catalog.items]);
   const recent = useRecent();
   const seen = useMemo(() => recent.map((id) => catalog.items.find((i) => i.id === id)).filter((i) => i !== undefined), [recent, catalog.items]);
-  const kmNow = vehicle ? currentKm(vehicle) : null;
-  const status = vehicle ? serviceStatus(vehicle) : null;
-  const due = status ? [dateShort(status.dueDate), status.dueKm !== null ? km(status.dueKm) : ""].filter(Boolean).join(" o ") : "";
+  const viewingSeen = showSeen && seen.length > 0;
 
   return (
     <Screen refreshing={loading} onRefresh={() => void Promise.all([refresh(), catalog.reload()])}>
@@ -62,48 +131,29 @@ export default function Inicio() {
       </FadeIn>
 
       <UpdateBanner />
-      <Notice>{error}</Notice>
-      <VehiclePicker />
+      <OfflineNotice />
+      {offlineSince ? null : <Notice>{error}</Notice>}
 
+      {unread.length ? (
+        <ListGroup>
+          {unread.slice(0, 2).map((r) => (
+            <ListRow
+              key={r.id}
+              icon="chatbubbles-outline"
+              iconTone="success"
+              title={r.respuesta ?? "Tenés una novedad"}
+              subtitle={`Te respondieron · ${REQUEST_LABELS[r.tipo]} · ${relative(r.updated_at)}`}
+              right={<View style={styles.inlineDot} />}
+              onPress={() => router.push({ pathname: "/consulta/[id]", params: { id: r.id } })}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+
+      <VehiclePicker />
       {vehicle ? (
-        <FadeIn delay={80} style={{ gap: space.md }}>
-          <PressScale label="Ver mi auto" onPress={() => router.navigate("/(tabs)/auto")} scaleTo={0.985}>
-            <LinearGradient colors={["#3A0E1C", "#1C1218", color.surface]} locations={[0, 0.5, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.9, y: 1 }} style={styles.hero}>
-              <Glow size={340} style={{ top: -190, right: -150 }} />
-              <Row style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <T variant="headline" numberOfLines={2}>{vehicleName({ brand: vehicle.brand, model: vehicle.model })}</T>
-                  <T variant="label" tone="muted">{[vehicle.year, kmNow ? km(kmNow) : ""].filter(Boolean).join(" · ")}</T>
-                </View>
-                {vehicle.license_plate ? <Plate value={vehicle.license_plate} size="sm" /> : null}
-              </Row>
-              {status ? (
-                <Row gap={space.lg} style={{ alignItems: "center" }}>
-                  <ServiceRing status={status} size={118} />
-                  <View style={{ flex: 1, gap: space.xs, alignItems: "flex-start" }}>
-                    <Pill label={PILL[status.level].label} tone={PILL[status.level].tone} />
-                    <T variant="label" tone="muted">{status.title}</T>
-                    <T variant="label">{status.detail}</T>
-                    <T variant="caption" tone="faint">Hasta el {due}</T>
-                  </View>
-                </Row>
-              ) : null}
-              {status && status.level !== "ok" ? (
-                <Button
-                  size="md"
-                  icon="calendar-outline"
-                  title="Pedir turno para el service"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/nueva-consulta",
-                      params: { tipo: "postventa", mensaje: `Quiero pedir turno para el service${kmNow ? ` (tengo ${km(kmNow)})` : ""}.` },
-                    })
-                  }
-                />
-              ) : null}
-            </LinearGradient>
-          </PressScale>
-          <CarStats vehicle={vehicle} />
+        <FadeIn delay={80}>
+          <CarHero vehicle={vehicle} onPhoto={photo.choose} photoBusy={photo.busy} />
         </FadeIn>
       ) : me ? (
         <EmptyState
@@ -120,7 +170,7 @@ export default function Inicio() {
       {reminders.length ? (
         <FadeIn delay={140}>
           <ListGroup>
-            {reminders.map((r) => (
+            {reminders.slice(0, MAX_REMINDERS).map((r) => (
               <ListRow
                 key={r.id}
                 icon={reminderIcon(r)}
@@ -130,6 +180,7 @@ export default function Inicio() {
                 onPress={() => (r.action === "km" ? router.push({ pathname: "/registro", params: { vehicleId: r.vehicleId, tipo: "km" } }) : router.push("/recordatorios"))}
               />
             ))}
+            {reminders.length > MAX_REMINDERS ? <ListRow title={`Ver los ${reminders.length} recordatorios`} onPress={() => router.push("/recordatorios")} /> : null}
           </ListGroup>
         </FadeIn>
       ) : null}
@@ -141,60 +192,18 @@ export default function Inicio() {
         <ActionTile icon="chatbubble-ellipses-outline" title="Hacer consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />
       </FadeIn>
 
-      {answered.length ? (
-        <Section title="Te respondieron" action="Ver todas" onAction={() => router.navigate("/(tabs)/consultas")}>
-          <ListGroup>
-            {answered.map((r) => (
-              <ListRow
-                key={r.id}
-                icon="chatbubbles-outline"
-                title={r.respuesta ?? ""}
-                subtitle={`${REQUEST_LABELS[r.tipo]} · ${relative(r.updated_at)}`}
-                right={unreadIds.has(r.id) ? <View style={styles.inlineDot} /> : undefined}
-                onPress={() => router.navigate("/(tabs)/consultas")}
-              />
-            ))}
-          </ListGroup>
-        </Section>
-      ) : null}
-
-      {fresh.length || catalog.loading ? (
+      {newest.length || catalog.loading ? (
         <FadeIn delay={260}>
-        <Section title={anyNew ? "Recién ingresados" : "Unidades disponibles"} action="Ver todo" onAction={() => router.navigate("/(tabs)/catalogo")}>
-          {catalog.loading && !fresh.length ? (
-            <Row gap={space.lg}>
-              <Skeleton style={{ width: 232, height: 158 }} />
-              <Skeleton style={{ width: 232, height: 158 }} />
-            </Row>
-          ) : (
-            <FlatList
-              horizontal
-              data={fresh}
-              keyExtractor={(i) => i.id}
-              renderItem={({ item }) => <CatalogMini item={item} width={264} heart />}
-              ItemSeparatorComponent={() => <View style={{ width: space.lg }} />}
-              showsHorizontalScrollIndicator={false}
-              style={{ marginHorizontal: -space.xl }}
-              contentContainerStyle={{ paddingHorizontal: space.xl }}
-            />
-          )}
-        </Section>
+          <Section title="Autos en la agencia" action="Ver todo" onAction={() => router.navigate("/(tabs)/catalogo")}>
+            {seen.length ? (
+              <Row gap={space.sm}>
+                <Chip label={newest.some(isNew) ? "Recién ingresados" : "Disponibles"} active={!viewingSeen} onPress={() => setShowSeen(false)} />
+                <Chip label="Los que miraste" active={viewingSeen} onPress={() => setShowSeen(true)} />
+              </Row>
+            ) : null}
+            <CatalogCarousel key={viewingSeen ? "vistos" : "nuevos"} items={viewingSeen ? seen : newest} loading={catalog.loading} heart />
+          </Section>
         </FadeIn>
-      ) : null}
-
-      {seen.length ? (
-        <Section title="Seguí mirando">
-          <FlatList
-            horizontal
-            data={seen}
-            keyExtractor={(i) => i.id}
-            renderItem={({ item }) => <CatalogMini item={item} width={168} />}
-            ItemSeparatorComponent={() => <View style={{ width: space.md }} />}
-            showsHorizontalScrollIndicator={false}
-            style={{ marginHorizontal: -space.xl }}
-            contentContainerStyle={{ paddingHorizontal: space.xl }}
-          />
-        </Section>
       ) : null}
 
       <ListGroup>
@@ -213,6 +222,7 @@ export default function Inicio() {
           />
         ) : null}
       </ListGroup>
+      {photo.sheet}
     </Screen>
   );
 }
@@ -220,6 +230,9 @@ export default function Inicio() {
 const styles = StyleSheet.create({
   logo: { width: 124, height: 36 },
   hero: { borderRadius: radius.lg + 4, padding: space.xl, gap: space.xl, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: "rgba(236,24,83,0.32)" },
+  // La foto llega hasta los bordes de la tarjeta y el nombre se apoya sobre ella.
+  heroPhoto: { height: 200, marginTop: -space.xl, marginHorizontal: -space.xl, overflow: "hidden", justifyContent: "flex-end" },
+  heroTitle: { paddingHorizontal: space.xl, paddingBottom: space.md },
   dot: { position: "absolute", top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: color.brand, borderWidth: 2, borderColor: color.elevated },
   inlineDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.brand },
   quickRow: { flexDirection: "row", gap: space.sm },

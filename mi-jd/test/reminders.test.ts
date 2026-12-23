@@ -1,7 +1,7 @@
 // node --test test/  (Node 22.18+ corre TypeScript sin compilar)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentKm, nextService, remindersFor, serviceStatus } from "../src/lib/reminders.ts";
+import { currentKm, nextInstallment, nextService, remindersFor, serviceStatus } from "../src/lib/reminders.ts";
 import { SERVICE_RULE, setServiceRule } from "../src/lib/rules.ts";
 import type { ServiceRecord, Vehicle } from "../src/lib/types.ts";
 
@@ -94,4 +94,19 @@ test("la regla de service que configura la agencia cambia el proximo service", (
   } finally {
     setServiceRule(before);
   }
+});
+
+test("la cuota vence el ultimo dia si el mes es mas corto y no sigue despues de la ultima", () => {
+  const day = (v: Vehicle, now: Date) => {
+    const due = nextInstallment(v, now);
+    return due ? [due.getFullYear(), due.getMonth() + 1, due.getDate()].join("-") : null;
+  };
+  const v = vehicle([], { has_credit: true, credit_due_day: 31, credit_start_date: null, credit_total_installments: null });
+  assert.equal(day(v, new Date(2027, 1, 10)), "2027-2-28");
+  assert.equal(day({ ...v, credit_due_day: 10 }, new Date(2026, 11, 11)), "2027-1-10");
+  assert.equal(day({ ...v, credit_due_day: 10 }, new Date(2026, 11, 10, 23)), "2026-12-10");
+  const short = { ...v, credit_due_day: 10, credit_start_date: "2026-01-10", credit_total_installments: 6 };
+  assert.equal(day(short, new Date(2026, 5, 20)), "2026-7-10");
+  assert.equal(day(short, new Date(2026, 6, 20)), null);
+  assert.equal(day({ ...v, has_credit: false }, new Date(2026, 5, 20)), null);
 });

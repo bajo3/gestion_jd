@@ -1,4 +1,4 @@
-// Listas cortas de unidades guardadas en el teléfono: vistas recientemente y para comparar.
+// Listas cortas de unidades guardadas en el teléfono: vistas, para comparar y ya consultadas.
 import { useSyncExternalStore } from "react";
 import { onTokenChange } from "./api";
 import { storage } from "./storage";
@@ -47,6 +47,8 @@ function createList(key: string, max: number) {
 
 const recent = createList("mi-jd-vistos", 10);
 const compare = createList("mi-jd-comparar", 3);
+/** Unidades por las que ya dejó sus datos sin tener cuenta. */
+const asked = createList("mi-jd-consultadas", 30);
 
 /** Saca las unidades que ya no están publicadas, así no ocupan un lugar que no se ve. */
 export function keepPublished(published: Set<string>) {
@@ -62,6 +64,14 @@ export function addRecent(id: string) {
 
 export function useRecent() {
   return useSyncExternalStore(recent.subscribe, recent.get, recent.get);
+}
+
+export function addAsked(id: string) {
+  asked.set([id, ...asked.get().filter((v) => v !== id)]);
+}
+
+export function useAsked() {
+  return useSyncExternalStore(asked.subscribe, asked.get, asked.get);
 }
 
 export function useCompare() {

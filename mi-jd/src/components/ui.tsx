@@ -570,8 +570,8 @@ export function Pill({ label, tone = "neutral", icon }: { label: string; tone?: 
   );
 }
 
-export function ProgressBar({ value, tone = "default" }: { value: number; tone?: "default" | "warning" | "danger" }) {
-  const fill = tone === "danger" ? color.danger : tone === "warning" ? color.warning : color.text;
+export function ProgressBar({ value, tone = "default" }: { value: number; tone?: "default" | "success" | "warning" | "danger" }) {
+  const fill = tone === "danger" ? color.danger : tone === "warning" ? color.warning : tone === "success" ? color.success : color.text;
   const target = Math.max(0.03, Math.min(1, value));
   const reduce = useReducedMotion();
   const anim = useRef(new Animated.Value(0)).current;

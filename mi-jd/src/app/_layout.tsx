@@ -15,6 +15,7 @@ import { SessionProvider, useSession } from "@/lib/session";
 import { Loading } from "@/components/ui";
 import { ToastHost } from "@/components/Toast";
 import { BiometricLock } from "@/components/BiometricLock";
+import { Welcome } from "@/components/Welcome";
 import { color, font, space } from "@/theme";
 import { installGlobalErrorHandler, reportError, setCurrentScreen } from "@/lib/errors";
 import { track } from "@/lib/track";
@@ -62,12 +63,15 @@ function useNotifications(signedIn: boolean) {
     let remove = () => {};
     // Se cargan aca (y no arriba) para que la vista web no toque modulos nativos.
     void Promise.all([import("@/lib/push"), import("expo-notifications")]).then(([push, Notifications]) => {
+      // Sin pedir permiso: eso se hace explicado, en la bienvenida o en Cuenta.
       push.registerPush().catch(() => undefined);
-      // Tocar un aviso abre lo que corresponde: la respuesta, la unidad o la búsqueda.
+      // Tocar un aviso abre lo que corresponde: la respuesta, la unidad, los recordatorios o la búsqueda.
       const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-        const data = (response.notification.request.content.data ?? {}) as { screen?: string; unit?: string; q?: string; marca?: string };
+        const data = (response.notification.request.content.data ?? {}) as { screen?: string; requestId?: string; unit?: string; q?: string; marca?: string };
         if (data.unit) router.push({ pathname: "/unidad/[id]", params: { id: String(data.unit) } });
+        else if (data.screen === "consultas" && data.requestId) router.push({ pathname: "/consulta/[id]", params: { id: String(data.requestId) } });
         else if (data.screen === "consultas") router.navigate("/(tabs)/consultas");
+        else if (data.screen === "recordatorios") router.push("/recordatorios");
         else if (data.screen === "favoritos") router.push("/favoritos");
         else if (data.screen === "catalogo") router.navigate({ pathname: "/(tabs)/catalogo", params: { q: data.q ?? "", marca: data.marca ?? "" } });
       });
@@ -78,7 +82,7 @@ function useNotifications(signedIn: boolean) {
 }
 
 function RootStack() {
-  const { ready, signedIn } = useSession();
+  const { ready, signedIn, guest } = useSession();
   useNotifications(signedIn);
   useScreenTracking(signedIn);
   if (!ready) return <Loading />;
@@ -94,18 +98,21 @@ function RootStack() {
         headerBackButtonDisplayMode: "minimal",
       }}
     >
-      {/* Sin sesion se abre el ingreso con DNI y contraseña (sin redirectTo iria a la primera pantalla libre, que es activar). */}
-      <Stack.Protected guard={signedIn} redirectTo="/ingresar">
+      {/* Con cuenta o como invitado. Si no, se abre el ingreso (sin redirectTo iria a la primera pantalla libre, que es activar). */}
+      <Stack.Protected guard={signedIn || guest} redirectTo="/ingresar">
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="comparar" options={{ title: "Comparar" }} />
+        <Stack.Screen name="favoritos" options={{ title: "Favoritos" }} />
+        <Stack.Screen name="sucursales" options={{ title: "Sucursales y horarios" }} />
+      </Stack.Protected>
+      {/* Lo que es del cliente. */}
+      <Stack.Protected guard={signedIn} redirectTo="/ingresar">
         <Stack.Screen name="registro" options={{ title: "Cargar en la libreta", presentation: "modal" }} />
         <Stack.Screen name="nueva-consulta" options={{ title: "Nueva consulta", presentation: "modal" }} />
         <Stack.Screen name="consignar" options={{ title: "Dejar mi auto en consignación", presentation: "modal" }} />
-        <Stack.Screen name="unidad/[id]" options={{ headerShown: false }} />
-        <Stack.Screen name="comparar" options={{ title: "Comparar" }} />
-        <Stack.Screen name="favoritos" options={{ title: "Favoritos" }} />
+        <Stack.Screen name="consulta/[id]" options={{ title: "Consulta" }} />
         <Stack.Screen name="recordatorios" options={{ title: "Recordatorios" }} />
         <Stack.Screen name="password" options={{ title: "Cambiar contraseña" }} />
-        <Stack.Screen name="sucursales" options={{ title: "Sucursales y horarios" }} />
         <Stack.Screen name="reportar" options={{ title: "Reportar un problema", presentation: "modal" }} />
         <Stack.Screen name="busquedas" options={{ title: "Búsquedas guardadas" }} />
       </Stack.Protected>
@@ -113,7 +120,10 @@ function RootStack() {
         <Stack.Screen name="ingresar" options={{ headerShown: false }} />
         <Stack.Screen name="recuperar" options={{ title: "" }} />
       </Stack.Protected>
-      {/* Activar queda siempre disponible: el link del QR puede llegar con la sesion abierta. */}
+      {/* Siempre disponibles: el link compartido de una unidad lo puede abrir cualquiera, y el del QR
+          de activar puede llegar con la sesion abierta. */}
+      <Stack.Screen name="unidad/[id]" options={{ headerShown: false }} />
+      <Stack.Screen name="contacto" options={{ title: "Dejanos tus datos", presentation: "modal" }} />
       <Stack.Screen name="activar" options={{ title: "" }} />
     </Stack>
   );
@@ -137,6 +147,7 @@ export default function RootLayout() {
         {fontsLoaded || fontError ? (
           <View style={{ flex: 1, backgroundColor: color.bg }}>
             <RootStack />
+            <Welcome />
             <BiometricLock />
             <ToastHost />
           </View>

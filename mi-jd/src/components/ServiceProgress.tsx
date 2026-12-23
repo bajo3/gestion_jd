@@ -7,7 +7,7 @@ import { dateShort, km } from "@/lib/format";
 import type { Vehicle } from "@/lib/types";
 import { Pill, ProgressBar, Row, T } from "./ui";
 
-/** Barra del proximo service (por km o por tiempo, lo que este mas cerca). Sin fondo propio. */
+/** Barra del proximo service (por km o por tiempo, lo que este mas cerca): se llena igual que ServiceRing. Sin fondo propio. */
 export function ServiceProgress({ vehicle }: { vehicle: Vehicle }) {
   const status = serviceStatus(vehicle);
   if (!status) return null;
@@ -26,7 +26,7 @@ export function ServiceProgress({ vehicle }: { vehicle: Vehicle }) {
         <T variant="label" tone="muted">{status.title}</T>
         <Pill label={pill.label} tone={pill.tone} />
       </Row>
-      <ProgressBar value={status.progress} tone={status.level === "vencido" ? "danger" : status.level === "pronto" ? "warning" : "default"} />
+      <ProgressBar value={status.progress} tone={status.level === "vencido" ? "danger" : status.level === "pronto" ? "warning" : "success"} />
       <T variant="bodyStrong">{status.detail}</T>
       <T variant="caption" tone="faint">Hasta el {due}</T>
       {forecast ? (

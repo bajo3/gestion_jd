@@ -9,7 +9,7 @@ import { Button, EmptyState, Notice, Skeleton, T } from "@/components/ui";
 import { color, radius, space } from "@/theme";
 
 export default function Favoritos() {
-  const { refresh, loading: meLoading } = useSession();
+  const { refresh, loading: meLoading, signedIn } = useSession();
   const { favorites } = useFavorites();
   const { items, loading, reload } = useCatalog();
   const list = favorites.map((f) => items.find((i) => i.id === f.price_list_id)).filter((i) => i !== undefined);
@@ -27,7 +27,7 @@ export default function Favoritos() {
       ListHeaderComponent={
         list.length ? (
           <View style={{ gap: space.md, marginBottom: space.xl }}>
-            <T tone="muted">Si alguna baja de precio te avisamos con una notificación.</T>
+            <T tone="muted">{signedIn ? "Si alguna baja de precio te avisamos con una notificación." : "Quedan guardadas en este celular. Si alguna baja de precio, acá te lo marcamos."}</T>
             {list.length > 1 ? (
               <Button
                 size="md"
@@ -51,7 +51,7 @@ export default function Favoritos() {
           <EmptyState
             icon="heart-outline"
             title="Todavía no guardaste unidades"
-            text="Tocá el corazón en las que te gusten. Si bajan de precio, te avisamos."
+            text={signedIn ? "Tocá el corazón en las que te gusten. Si bajan de precio, te avisamos." : "Tocá el corazón en las que te gusten y las encontrás acá."}
             action="Ver catálogo"
             onAction={() => router.navigate("/(tabs)/catalogo")}
           />

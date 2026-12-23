@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { useSession } from "@/lib/session";
 import { catalogTitle, useCatalog } from "@/lib/catalog";
+import { OfflineNotice } from "@/components/OfflineNotice";
 import { RequestCard } from "@/components/RequestCard";
 import { EmptyState, LargeTitle, Screen, Section, Segmented } from "@/components/ui";
 import { ActionTile } from "@/components/ActionTile";
@@ -26,7 +27,8 @@ export default function Consultas() {
     }, [unread, markSeen]),
   );
 
-  const requests = me?.requests ?? [];
+  // Primero lo último que se movió: una respuesta nueva en una consulta vieja queda arriba.
+  const requests = [...(me?.requests ?? [])].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const list = requests.filter((r) =>
     filter === "abiertas" ? r.estado === "nueva" || r.estado === "en_curso" : filter === "respondidas" ? Boolean(r.respuesta) : true,
   );
@@ -41,6 +43,7 @@ export default function Consultas() {
         title="Consultas"
         subtitle="Te respondemos por acá y te avisamos con una notificación."
       />
+      <OfflineNotice />
 
       <View style={{ flexDirection: "row", gap: space.sm }}>
         <ActionTile icon="chatbubble-ellipses-outline" title="Consulta o reclamo" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />

@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Image, KeyboardAvoidingView, Platform, View, TextInput } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
@@ -10,7 +10,7 @@ import { BrandMark, FadeIn } from "@/components/motion";
 import { color, space } from "@/theme";
 
 export default function Ingresar() {
-  const { signIn } = useSession();
+  const { signIn, guest, enterGuest } = useSession();
   const [dni, setDni] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,6 +31,20 @@ export default function Ingresar() {
     } finally {
       setLoading(false);
     }
+  }
+
+  // El catálogo recién existe para el navegador cuando ya entró como invitado: se va en el render siguiente.
+  const browsing = useRef(false);
+  useEffect(() => {
+    if (!guest || !browsing.current) return;
+    browsing.current = false;
+    router.replace("/(tabs)/catalogo");
+  }, [guest]);
+
+  function browse() {
+    if (guest) return router.canGoBack() ? router.back() : router.replace("/(tabs)/catalogo");
+    browsing.current = true;
+    enterGuest();
   }
 
   return (
@@ -79,6 +93,7 @@ export default function Ingresar() {
 
         <View style={{ gap: space.md }}>
           <Button title="Tengo un código de la agencia" variant="secondary" icon="qr-code-outline" onPress={() => router.push("/activar")} />
+          <Button title={guest ? "Seguir sin cuenta" : "Ver los autos sin cuenta"} variant="secondary" icon="car-sport-outline" onPress={browse} />
           <Button title="Me olvidé la contraseña" variant="ghost" size="md" onPress={() => router.push({ pathname: "/recuperar", params: { dni } })} />
         </View>
       </Screen>

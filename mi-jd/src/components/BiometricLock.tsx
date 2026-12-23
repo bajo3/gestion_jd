@@ -46,7 +46,7 @@ export function offerBiometric(bio: Biometric) {
  * y al volver despues de unos minutos en segundo plano. Recien iniciada la sesion no se pide.
  */
 export function BiometricLock() {
-  const { ready, signedIn, me, signOut } = useSession();
+  const { ready, signedIn, me, signOut, welcomed } = useSession();
   const [state, setState] = useState<State>("checking");
   const [bio, setBio] = useState<Biometric | null>(null);
   const [busy, setBusy] = useState(false);
@@ -92,7 +92,8 @@ export function BiometricLock() {
       if (cancelled) return;
       if (enabled && support && atLaunch) return lock(support);
       setState("open");
-      if (support && !enabled && !(await wasOffered()) && !cancelled) {
+      // En la primera vez ya tuvo la bienvenida y el permiso de avisos: la huella se ofrece otro día.
+      if (support && !enabled && welcomed && !(await wasOffered()) && !cancelled) {
         offerTimer = setTimeout(() => offerBiometric(support), 1500);
       }
     })();
@@ -100,6 +101,7 @@ export function BiometricLock() {
       cancelled = true;
       if (offerTimer) clearTimeout(offerTimer);
     };
+    // welcomed queda afuera a propósito: terminar la bienvenida no tiene que disparar la oferta.
   }, [ready, signedIn, lock]);
 
   // Volver a pedirla si la app estuvo un rato en segundo plano.

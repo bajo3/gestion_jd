@@ -40,6 +40,9 @@ export type Vehicle = {
   credit_total_installments: number | null;
   credit_due_day: number | null;
   credit_installments_text: string | null;
+  /** Foto que le puso el cliente (link que vence) y una clave que cambia con cada foto nueva. */
+  photo_url?: string | null;
+  photo_key?: string | null;
   records: ServiceRecord[];
   documents: VehicleDocument[];
 };
@@ -59,6 +62,9 @@ export type ConsignmentData = {
   precio: number;
   moneda: "USD" | "ARS";
 };
+
+/** Mensaje anterior de una consulta. La última respuesta de la agencia va en `respuesta`. */
+export type RequestMessage = { de: "agencia" | "cliente"; texto: string; at: string };
 export type RequestState = "nueva" | "en_curso" | "resuelta" | "descartada";
 
 export type ClientRequest = {
@@ -70,7 +76,7 @@ export type ClientRequest = {
   respuesta: string | null;
   vehicle_id: string | null;
   price_list_id: string | null;
-  datos?: ConsignmentData | null;
+  datos?: (ConsignmentData & { hilo?: RequestMessage[] }) | null;
   created_at: string;
   updated_at: string;
 };

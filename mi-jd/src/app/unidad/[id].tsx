@@ -7,11 +7,11 @@ import { api } from "@/lib/api";
 import { catalogTitle, fullTitle, isNew, photosOf, priceDrop, prices, referencePrice, useCatalog } from "@/lib/catalog";
 import { useFavorites } from "@/lib/favorites";
 import { useSession } from "@/lib/session";
-import { addRecent, useCompare } from "@/lib/lists";
+import { addRecent, useAsked, useCompare } from "@/lib/lists";
 import { colorText, engineText, fuelText, gearboxText, isArriving, isZeroKm, kmText, paperwork, tractionText, versionLabel, yearValue } from "@/lib/units";
 import { money } from "@/lib/format";
 import { haptic } from "@/lib/haptics";
-import { AGENCIA, SUCURSALES } from "@/lib/config";
+import { AGENCIA, SUCURSALES, unitLink } from "@/lib/config";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { track } from "@/lib/track";
 import type { CatalogItem } from "@/lib/types";
@@ -66,7 +66,8 @@ export default function Unidad() {
   const galleryHeight = Math.round(width * 0.75);
   const scrollY = useRef(new Animated.Value(0)).current;
   const { items, loading } = useCatalog();
-  const { me, refresh } = useSession();
+  const { me, refresh, signedIn, guest, enterGuest } = useSession();
+  const askedAsGuest = useAsked();
   const { isFavorite, favoriteOf, toggle } = useFavorites();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +80,11 @@ export default function Unidad() {
   useEffect(() => {
     if (id) track("unidad", id);
   }, [id]);
+
+  // Abrió un link compartido sin tener cuenta: sigue como invitado, así puede volver al catálogo.
+  useEffect(() => {
+    if (!signedIn && !guest) enterGuest();
+  }, [signedIn, guest, enterGuest]);
 
   // Vistos recientemente: solo si la unidad sigue publicada.
   const found = item?.id;
@@ -135,16 +141,25 @@ export default function Unidad() {
   const price = prices(unit);
   const photos = photosOf(unit);
   const drop = priceDrop(unit, favoriteOf(unit.id));
-  const asked = me?.requests.some((r) => r.price_list_id === unit.id && (r.estado === "nueva" || r.estado === "en_curso"));
+  const asked = signedIn
+    ? me?.requests.some((r) => r.price_list_id === unit.id && (r.estado === "nueva" || r.estado === "en_curso"))
+    : askedAsGuest.includes(unit.id);
+  const leaveContact = (mensaje?: string) => router.push({ pathname: "/contacto", params: { unidad: unit.id, ...(mensaje ? { mensaje } : {}) } });
 
   async function share(target: CatalogItem) {
     const p = prices(target);
-    const lines = [fullTitle(target), versionLabel(target), p.main, `${AGENCIA.nombre}`, photosOf(target)[0]];
+    // El link muestra las fotos en cualquier celular y abre la unidad en Mi JD si está instalada.
+    const lines = [[fullTitle(target), versionLabel(target)].filter(Boolean).join(" "), `${p.main} en ${AGENCIA.nombre}`, unitLink(target.id)];
     track("compartir", target.id);
     await Share.share({ message: lines.filter(Boolean).join("\n") }).catch(() => undefined);
   }
 
   async function requestVisit(mensaje: string) {
+    if (!signedIn) {
+      setVisit(false);
+      leaveContact(mensaje);
+      return;
+    }
     await api.addRequest({ tipo: "consulta_unidad", price_list_id: unit.id, mensaje });
     haptic.success();
     setVisit(false);
@@ -153,6 +168,7 @@ export default function Unidad() {
   }
 
   async function interested() {
+    if (!signedIn) return leaveContact();
     setSending(true);
     setError("");
     try {
@@ -226,8 +242,12 @@ export default function Unidad() {
             <ListRow
               icon="swap-horizontal"
               title="Entregá tu usado"
-              subtitle="Cotizalo desde la app como parte de pago"
-              onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: name } })}
+              subtitle={signedIn ? "Cotizalo desde la app como parte de pago" : "Lo tomamos como parte de pago"}
+              onPress={() =>
+                signedIn
+                  ? router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion", unidad: name } })
+                  : leaveContact("Quiero entregar mi usado en parte de pago. Es un ")
+              }
             />
             <ListRow
               icon="git-compare-outline"
@@ -240,9 +260,14 @@ export default function Unidad() {
               }}
             />
             {!isFavorite(unit.id) ? (
-              <ListRow icon="notifications-outline" title="Avisame si baja de precio" subtitle="La guardamos en tus favoritos" onPress={() => void toggle(unit)} />
+              <ListRow
+                icon={signedIn ? "notifications-outline" : "heart-outline"}
+                title={signedIn ? "Avisame si baja de precio" : "Guardar en favoritos"}
+                subtitle={signedIn ? "La guardamos en tus favoritos" : "Si baja de precio lo vas a ver ahí"}
+                onPress={() => void toggle(unit)}
+              />
             ) : (
-              <ListRow icon="heart" iconTone="accent" title="Está en tus favoritos" subtitle="Te avisamos si baja de precio" onPress={() => router.push("/favoritos")} />
+              <ListRow icon="heart" iconTone="accent" title="Está en tus favoritos" subtitle={signedIn ? "Te avisamos si baja de precio" : "Tocá para verlos"} onPress={() => router.push("/favoritos")} />
             )}
             {SUCURSALES.length ? <ListRow icon="location-outline" title="Dónde está" subtitle="Direcciones y horarios" onPress={() => router.push("/sucursales")} /> : null}
           </ListGroup>
