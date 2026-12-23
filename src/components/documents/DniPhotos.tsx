@@ -2,7 +2,8 @@ import { useRef, useState } from "react";
 import { Camera, ImageUp, Loader2, ScanLine, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { DniData } from "@/lib/dniBarcode";
-import { openPicker } from "@/lib/filePicker";
+import { canUseInPageCamera, openPicker } from "@/lib/filePicker";
+import { CameraCapture } from "@/components/documents/CameraCapture";
 import { readDniPhotos, shrinkPhoto, uploadDniPhoto, type DniPhoto, type DniSide } from "@/services/dniScanService";
 
 type DniPhotosProps = {
@@ -38,6 +39,7 @@ export function DniPhotos({ frenteUrl, dorsoUrl, onChange, onRead }: DniPhotosPr
   const [uploading, setUploading] = useState<DniSide | null>(null);
   const [reading, setReading] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  const [camera, setCamera] = useState<DniSide | null>(null);
   const urls: Record<DniSide, string> = { frente: frenteUrl, dorso: dorsoUrl };
 
   const read = async (fresh?: DniPhoto) => {
@@ -70,7 +72,7 @@ export function DniPhotos({ frenteUrl, dorsoUrl, onChange, onRead }: DniPhotosPr
     }
   };
 
-  const handleFile = async (side: DniSide, file: File | undefined) => {
+  const handleFile = async (side: DniSide, file: Blob | undefined) => {
     if (!file) return;
     setUploading(side);
     setStatus(null);
@@ -101,6 +103,22 @@ export function DniPhotos({ frenteUrl, dorsoUrl, onChange, onRead }: DniPhotosPr
 
   return (
     <div className="space-y-3">
+      {camera ? (
+        <CameraCapture
+          title={labels[camera]}
+          onClose={() => setCamera(null)}
+          onCapture={(photo) => {
+            const side = camera;
+            setCamera(null);
+            void handleFile(side, photo);
+          }}
+          onUnavailable={() => {
+            const side = camera;
+            setCamera(null);
+            openPicker(inputs[side].current, true);
+          }}
+        />
+      ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {(["frente", "dorso"] as const).map((side) => (
           <div key={side} className="space-y-2">
@@ -138,7 +156,7 @@ export function DniPhotos({ frenteUrl, dorsoUrl, onChange, onRead }: DniPhotosPr
                   <>
                     <span>Foto del {side}</span>
                     <div className="flex flex-wrap justify-center gap-2">
-                      <Button variant="outline" disabled={busy} onClick={() => openPicker(inputs[side].current, true)}>
+                      <Button variant="outline" disabled={busy} onClick={() => (canUseInPageCamera() ? setCamera(side) : openPicker(inputs[side].current, true))}>
                         <Camera className="mr-2 h-4 w-4" />
                         Sacar foto
                       </Button>

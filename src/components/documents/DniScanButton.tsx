@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { ImageUp, Loader2, ScanLine } from "lucide-react";
-import { openPicker } from "@/lib/filePicker";
+import { canUseInPageCamera, openPicker } from "@/lib/filePicker";
+import { CameraCapture } from "@/components/documents/CameraCapture";
 import { Button } from "@/components/ui/button";
 import type { DniData } from "@/lib/dniBarcode";
 import { readDniPhotos } from "@/services/dniScanService";
@@ -21,8 +22,9 @@ export function DniScanButton({ onRead, label = "Leer DNI desde una foto" }: Dni
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  const [camera, setCamera] = useState(false);
 
-  const handleFile = async (file: File | undefined) => {
+  const handleFile = async (file: Blob | undefined) => {
     if (!file) return;
     setBusy(true);
     setStatus(null);
@@ -44,6 +46,20 @@ export function DniScanButton({ onRead, label = "Leer DNI desde una foto" }: Dni
 
   return (
     <div className="flex flex-col gap-1.5">
+      {camera ? (
+        <CameraCapture
+          title="DNI frente"
+          onClose={() => setCamera(false)}
+          onCapture={(photo) => {
+            setCamera(false);
+            void handleFile(photo);
+          }}
+          onUnavailable={() => {
+            setCamera(false);
+            openPicker(inputRef.current, true);
+          }}
+        />
+      ) : null}
       <input
         ref={inputRef}
         type="file"
@@ -52,7 +68,7 @@ export function DniScanButton({ onRead, label = "Leer DNI desde una foto" }: Dni
         onChange={(event) => void handleFile(event.target.files?.[0])}
       />
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} onClick={() => openPicker(inputRef.current, true)}>
+        <Button variant="outline" disabled={busy} onClick={() => (canUseInPageCamera() ? setCamera(true) : openPicker(inputRef.current, true))}>
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ScanLine className="mr-2 h-4 w-4" />}
           {busy ? "Leyendo el DNI…" : label}
         </Button>
