@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useSession } from "@/lib/session";
 import { currentKm, remindersFor, serviceStatus } from "@/lib/reminders";
-import { isNew, sortCatalog, useCatalog } from "@/lib/catalog";
+import { isNew, newestFirst, useCatalog } from "@/lib/catalog";
 import { dateShort, greeting, km, relative, REQUEST_LABELS, vehicleName } from "@/lib/format";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
 import { useRecent } from "@/lib/lists";
@@ -113,7 +113,7 @@ function ClientHome() {
   const urgent = all.some((r) => r.level !== "info");
   const latest = [...unread].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).at(0);
 
-  const newest = useMemo(() => sortCatalog(catalog.items, "ingreso").slice(0, 8), [catalog.items]);
+  const newest = useMemo(() => newestFirst(catalog.items).slice(0, 8), [catalog.items]);
   const recent = useRecent();
   const seen = useMemo(() => recent.map((id) => catalog.items.find((i) => i.id === id)).filter((i) => i !== undefined), [recent, catalog.items]);
   const viewingSeen = showSeen && seen.length > 0;

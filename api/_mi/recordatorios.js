@@ -5,6 +5,7 @@
 // Cada aviso sale una sola vez: lo que se mando queda en gestion_jd_app_events con evento
 // "aviso" y la clave en ref. Sin esa tabla no se manda nada, para no repetirlo todos los dias.
 import { agencyConfig, db, enc, isMissingSchema, sendPush } from "./lib.js";
+import { carLabels } from "./unidades.js";
 
 export const EVENTO_AVISO = "aviso";
 const WINDOW = { km: 1000, days: 30 };
@@ -37,7 +38,8 @@ function dayText(today, iso) {
 }
 
 function carName(vehicle) {
-  return [vehicle.brand, vehicle.model].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ") || "tu auto";
+  const { brand, model } = carLabels(vehicle);
+  return [brand, model].filter(Boolean).join(" ") || "tu auto";
 }
 
 export function todayInArgentina() {

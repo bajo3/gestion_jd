@@ -17,6 +17,8 @@ test("unitTitle empareja mayusculas y no repite la marca", () => {
   assert.equal(t("HYUNDAI", "SANTA FE 7A"), "Hyundai Santa Fe 7 asientos");
   assert.equal(t("FORD", "ka"), "Ford Ka");
   assert.equal(brandLabel("MERCEDES-BENZ"), "Mercedes-Benz");
+  assert.equal(brandLabel("nissan"), "Nissan");
+  assert.equal(brandLabel("bmw"), "BMW");
 });
 
 test("versionLabel descarta notas de stock y repeticiones", () => {

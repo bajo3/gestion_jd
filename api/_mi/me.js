@@ -1,5 +1,6 @@
 // GET /api/mi/me -> todo lo que la app necesita del cliente de la sesion.
 import { agencyConfig, carPhotos, clientVehicleIds, db, enc, handler, requireClient, signPaths } from "./lib.js";
+import { carLabels } from "./unidades.js";
 
 const VEHICLE_FIELDS = [
   "id", "brand", "model", "license_plate", "year", "vin", "color", "kilometers", "exit_date",
@@ -62,6 +63,7 @@ export default handler(["GET"], async (request) => {
     client: clients?.[0] ?? null,
     vehicles: (vehicles || []).map((vehicle) => ({
       ...vehicle,
+      ...carLabels(vehicle),
       delivered_at: operationsByVehicle.get(vehicle.id) || vehicle.exit_date || null,
       photo_url: signed[autoFotos[vehicle.id]?.path] || null,
       photo_key: autoFotos[vehicle.id]?.key || null,

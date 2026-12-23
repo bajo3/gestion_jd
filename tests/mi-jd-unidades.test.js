@@ -1,7 +1,7 @@
 // Los nombres de los avisos y del link compartido tienen que ser los mismos que muestra la app.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itemTitle, specs, unitTitle } from "../api/_mi/unidades.js";
+import { carLabels, itemTitle, specs, unitTitle } from "../api/_mi/unidades.js";
 import * as app from "../mi-jd/src/lib/units.ts";
 
 const samples = [
@@ -10,6 +10,7 @@ const samples = [
   { brand: "VOLKSWAGEN", unit: "t cross", version: "fac abierta", year_label: "fac abierta", km_label: "0km salon", gearbox: "CVT", fuel: "nafta/hev", color: "a definir" },
   { brand: "MERCEDES-BENZ", unit: "clase a", version: "200 5p", year_label: "2013", km_label: "83.000 km", gearbox: "automatica", fuel: "gasoil", color: "bordo" },
   { brand: "CASA RODANTES", unit: "CASA RODANTE", version: null, year_label: null, km_label: null, gearbox: null, fuel: null, color: null },
+  { brand: "nissan", unit: "sentra", version: "SR", year_label: "2019", km_label: "60000", gearbox: "at", fuel: "nafta", color: "gris" },
   { brand: "TOYOTA", unit: "hilux", version: "srv 4*4", year_label: "a llegar", km_label: "", gearbox: "secuencial", fuel: "hibrido enchufable", color: "gris plata" },
 ];
 
@@ -23,4 +24,11 @@ test("mismo nombre y misma ficha que en la app", () => {
 
 test("el titulo lleva el año solo si es un año", () => {
   assert.deepEqual(samples.slice(0, 3).map(itemTitle), ["BYD Dolphin 2026", "KIA Soul 2012", "Volkswagen T-Cross"]);
+});
+
+test("el auto del cliente se nombra igual aunque en el CRM este en minusculas o con la marca repetida", () => {
+  assert.deepEqual(carLabels({ brand: "nissan", model: "sentra" }), { brand: "Nissan", model: "Sentra" });
+  assert.deepEqual(carLabels({ brand: "KIA", model: "kia soul ex" }), { brand: "KIA", model: "Soul EX" });
+  assert.deepEqual(carLabels({ brand: "Toyota", model: "Corolla Cross XEI" }), { brand: "Toyota", model: "Corolla Cross XEI" });
+  assert.deepEqual(carLabels({ brand: null, model: "" }), { brand: null, model: null });
 });

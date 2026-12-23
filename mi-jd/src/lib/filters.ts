@@ -110,3 +110,10 @@ export function sortCatalog(items: CatalogItem[], key: SortKey) {
 export function mixedCurrencies(items: CatalogItem[]) {
   return new Set(items.map(currencyOf)).size > 1;
 }
+
+/** Para la fila de Inicio: lo último que entró, y las que todavía no tienen fotos al final. */
+export function newestFirst(items: CatalogItem[]) {
+  const hasPhotos = (i: CatalogItem) => Boolean(i.photos?.some(Boolean) || i.photo_url);
+  const newest = sortCatalog(items, "ingreso");
+  return [...newest.filter(hasPhotos), ...newest.filter((i) => !hasPhotos(i))];
+}

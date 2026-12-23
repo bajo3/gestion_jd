@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Image, Pressable, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { brandLabel, isNew, sortCatalog, useCatalog } from "@/lib/catalog";
+import { brandLabel, isNew, newestFirst, useCatalog } from "@/lib/catalog";
 import { useSession } from "@/lib/session";
 import { useRecent } from "@/lib/lists";
 import { canWhatsApp, openWhatsApp } from "@/lib/whatsapp";
@@ -21,7 +21,7 @@ export function GuestHome() {
   const { refresh } = useSession();
   const { items, loading, error, reload } = useCatalog();
   const recent = useRecent();
-  const newest = useMemo(() => sortCatalog(items, "ingreso").slice(0, 8), [items]);
+  const newest = useMemo(() => newestFirst(items).slice(0, 8), [items]);
   const seen = useMemo(() => recent.map((id) => items.find((i) => i.id === id)).filter((i) => i !== undefined), [recent, items]);
   // Las marcas con más unidades: un toque y está filtrado.
   const brands = useMemo(() => {

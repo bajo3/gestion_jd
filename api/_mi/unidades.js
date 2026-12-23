@@ -6,10 +6,11 @@ const clean = (v) => String(v ?? "").trim().replace(/\s+/g, " ");
 const plain = (v) => clean(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const squash = (v) => plain(v).replace(/[^a-z0-9]/g, "");
 
-/** "VOLKSWAGEN" -> "Volkswagen", "MERCEDES-BENZ" -> "Mercedes-Benz"; siglas cortas (BMW, DS) quedan igual. */
+/** "VOLKSWAGEN" o "volkswagen" -> "Volkswagen", "MERCEDES-BENZ" -> "Mercedes-Benz"; siglas cortas (BMW, DS) en mayúsculas. */
 function brandLabel(brand) {
   const b = clean(brand);
-  if (b.length <= 3 || b !== b.toUpperCase()) return b;
+  if (b.length <= 3) return b === b.toLowerCase() ? b.toUpperCase() : b;
+  if (b !== b.toUpperCase() && b !== b.toLowerCase()) return b;
   return b.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep, ch) => sep + ch.toUpperCase());
 }
 
@@ -131,6 +132,15 @@ function colorText(value) {
   const v = clean(value);
   if (!v || plain(v) === "a definir") return "";
   return COLORS[plain(v)] ?? v[0].toUpperCase() + v.slice(1).toLowerCase();
+}
+
+/** Marca y modelo del auto de un cliente, que en el CRM tambien se cargan a mano: "nissan" + "sentra" -> "Nissan" + "Sentra". */
+export function carLabels(vehicle) {
+  const brand = brandLabel(vehicle.brand);
+  const model = clean(vehicle.model);
+  // La marca a veces viene repetida en el modelo.
+  const repeated = brand && plain(model).startsWith(`${plain(brand)} `);
+  return { brand: brand || null, model: tidyName(repeated ? model.slice(brand.length) : model) || null };
 }
 
 /** "Volkswagen Gol Trend 2019" */
