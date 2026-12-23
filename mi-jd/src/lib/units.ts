@@ -10,10 +10,11 @@ const clean = (v: Raw) => String(v ?? "").trim().replace(/\s+/g, " ");
 const plain = (v: Raw) => clean(v).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const squash = (v: Raw) => plain(v).replace(/[^a-z0-9]/g, "");
 
-/** "VOLKSWAGEN" -> "Volkswagen", "MERCEDES-BENZ" -> "Mercedes-Benz"; siglas cortas (BMW, DS) quedan igual. */
+/** "VOLKSWAGEN" o "volkswagen" -> "Volkswagen", "MERCEDES-BENZ" -> "Mercedes-Benz"; siglas cortas (BMW, DS) en mayúsculas. */
 export function brandLabel(brand: Raw) {
   const b = clean(brand);
-  if (b.length <= 3 || b !== b.toUpperCase()) return b;
+  if (b.length <= 3) return b === b.toLowerCase() ? b.toUpperCase() : b;
+  if (b !== b.toUpperCase() && b !== b.toLowerCase()) return b;
   return b.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toUpperCase());
 }
 

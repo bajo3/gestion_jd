@@ -8,7 +8,7 @@ import { readSaved, writeSaved } from "./offline";
 import { isZeroKm, specParts, unitTitle, yearValue } from "./units";
 import type { CatalogItem, Favorite } from "./types";
 
-export { referencePrice, SORT_LABELS, sortCatalog, type SortKey } from "./filters";
+export { newestFirst, referencePrice, SORT_LABELS, sortCatalog, type SortKey } from "./filters";
 export { brandLabel } from "./units";
 
 let cache: CatalogItem[] | null = null;
