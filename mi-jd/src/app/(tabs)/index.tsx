@@ -111,6 +111,7 @@ function ClientHome() {
   // El service ya está en el auto de arriba.
   const reminders = all.filter((r) => r.action !== "service" && (r.level !== "info" || r.action === "km"));
   const urgent = all.some((r) => r.level !== "info");
+  const latest = [...unread].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at)).at(0);
 
   const newest = useMemo(() => sortCatalog(catalog.items, "ingreso").slice(0, 8), [catalog.items]);
   const recent = useRecent();
@@ -134,19 +135,16 @@ function ClientHome() {
       <OfflineNotice />
       {offlineSince ? null : <Notice>{error}</Notice>}
 
-      {unread.length ? (
+      {latest ? (
         <ListGroup>
-          {unread.slice(0, 2).map((r) => (
-            <ListRow
-              key={r.id}
-              icon="chatbubbles-outline"
-              iconTone="success"
-              title={r.respuesta ?? "Tenés una novedad"}
-              subtitle={`Te respondieron · ${REQUEST_LABELS[r.tipo]} · ${relative(r.updated_at)}`}
-              right={<View style={styles.inlineDot} />}
-              onPress={() => router.push({ pathname: "/consulta/[id]", params: { id: r.id } })}
-            />
-          ))}
+          <ListRow
+            icon="chatbubbles-outline"
+            iconTone="success"
+            title={unread.length > 1 ? `Tenés ${unread.length} respuestas nuevas` : "Te respondieron"}
+            subtitle={`${REQUEST_LABELS[latest.tipo]} · ${relative(latest.updated_at)}: ${latest.respuesta}`}
+            right={<View style={styles.inlineDot} />}
+            onPress={() => (unread.length > 1 ? router.navigate("/(tabs)/consultas") : router.push({ pathname: "/consulta/[id]", params: { id: latest.id } }))}
+          />
         </ListGroup>
       ) : null}
 
@@ -186,7 +184,7 @@ function ClientHome() {
       ) : null}
 
       <FadeIn delay={180} style={styles.quickRow}>
-        {vehicle ? <ActionTile icon="speedometer-outline" title="Actualizar km" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "km" } })} /> : null}
+        {vehicle ? <ActionTile icon="speedometer-outline" title="Cargar km" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "km" } })} /> : null}
         {vehicle ? <ActionTile icon="construct-outline" title="Cargar service" onPress={() => router.push({ pathname: "/registro", params: { vehicleId: vehicle.id, tipo: "service" } })} /> : null}
         <ActionTile icon="pricetag-outline" title="Cotizar mi auto" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "tasacion" } })} />
         <ActionTile icon="chatbubble-ellipses-outline" title="Hacer consulta" onPress={() => router.push({ pathname: "/nueva-consulta", params: { tipo: "postventa" } })} />

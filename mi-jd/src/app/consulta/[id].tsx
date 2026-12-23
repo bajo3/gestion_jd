@@ -9,7 +9,6 @@ import { haptic } from "@/lib/haptics";
 import { useSession } from "@/lib/session";
 import { threadOf } from "@/lib/thread";
 import type { RequestMessage } from "@/lib/types";
-import { toast } from "@/components/Toast";
 import { OfflineNotice } from "@/components/OfflineNotice";
 import { EmptyState, IconButton, Notice, Screen, Skeleton, T } from "@/components/ui";
 import { color, font, radius, space } from "@/theme";
@@ -82,7 +81,6 @@ export default function Consulta() {
       await api.replyRequest(request!.id, texto);
       haptic.success();
       setDraft("");
-      toast("Enviado. Te avisamos cuando respondan.");
       await refresh();
     } catch (err) {
       haptic.error();

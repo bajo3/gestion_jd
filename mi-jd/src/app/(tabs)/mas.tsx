@@ -118,7 +118,7 @@ function GuestAccount() {
         </View>
         <Row gap={space.md}>
           <Button size="md" title="Ingresar" style={{ flex: 1 }} onPress={() => router.push("/ingresar")} />
-          <Button size="md" variant="secondary" title="Tengo un código" style={{ flex: 1 }} onPress={() => router.push("/activar")} />
+          <Button size="md" variant="secondary" title="Usar código" style={{ flex: 1 }} onPress={() => router.push("/activar")} />
         </Row>
       </View>
 

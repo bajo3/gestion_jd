@@ -28,7 +28,7 @@ export function useCarPhoto(vehicle: Vehicle | null) {
       // Se ve la que eligió mientras llega el link nuevo del servidor.
       patchMe((m) => ({ ...m, vehicles: m.vehicles.map((v) => (v.id === vehicle.id ? { ...v, photo_url: foto, photo_key: null } : v)) }));
       haptic.success();
-      toast(foto ? "Quedó la foto de tu auto." : "Sacamos la foto.");
+      toast(foto ? "Quedó la foto de tu auto." : "Quitamos la foto.");
       void refresh();
     } catch (err) {
       haptic.error();
@@ -42,7 +42,7 @@ export function useCarPhoto(vehicle: Vehicle | null) {
     <Sheet visible={open} onClose={() => setOpen(false)} title="Foto de tu auto">
       <SheetOption icon="camera-outline" label="Sacar foto" onPress={() => void save("camera")} />
       <SheetOption icon="images-outline" label="Elegir de la galería" onPress={() => void save("library")} />
-      {vehicle?.photo_url ? <SheetOption icon="trash-outline" label="Sacar la que está" onPress={() => void save(null)} /> : null}
+      {vehicle?.photo_url ? <SheetOption icon="trash-outline" label="Quitar la foto" onPress={() => void save(null)} /> : null}
       <View style={{ height: space.sm }} />
     </Sheet>
   );
