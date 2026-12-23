@@ -632,8 +632,9 @@ function localDay(iso: string) {
 /** Qué usan los clientes en la app en los últimos días (eventos que manda la app, migración 20261210c). */
 export async function getMiJdUsage(days = 30): Promise<MiJdUsage> {
   const since = new Date(Date.now() - days * 86400000).toISOString();
+  // "aviso" son los recordatorios que manda la rutina diaria, no algo que hizo el cliente.
   const [events, errors, searches] = await Promise.all([
-    client().from("gestion_jd_app_events").select("client_id,evento,ref,plataforma,created_at").gte("created_at", since).order("created_at", { ascending: false }).limit(20000),
+    client().from("gestion_jd_app_events").select("client_id,evento,ref,plataforma,created_at").neq("evento", "aviso").gte("created_at", since).order("created_at", { ascending: false }).limit(20000),
     client().from("gestion_jd_app_errors").select("*").order("last_at", { ascending: false }).limit(50),
     client().from("gestion_jd_saved_searches").select("texto,marca"),
   ]);

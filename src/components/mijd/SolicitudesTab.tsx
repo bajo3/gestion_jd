@@ -31,7 +31,7 @@ import {
   type ClientRequestType,
   type MiJdQuickReply,
 } from "@/types/miJd";
-import { fillReply, initials, problemDevice, REQUEST_META, requestSubject, STATE_META, timeAgo } from "./requestMeta";
+import { fillReply, initials, lastClientMessage, problemDevice, REQUEST_META, requestSubject, requestThread, STATE_META, timeAgo } from "./requestMeta";
 
 const STATES: ClientRequestState[] = ["nueva", "en_curso", "resuelta", "descartada"];
 const TYPES = Object.keys(CLIENT_REQUEST_LABELS) as ClientRequestType[];
@@ -55,7 +55,7 @@ function matchesState(request: ClientRequest, filter: StateFilter) {
 
 function matchesSearch(request: ClientRequest, q: string) {
   if (!q) return true;
-  const hay = [request.client?.nombre, request.client?.dni, request.client?.celular, request.mensaje, request.asignado_a, requestSubject(request), CLIENT_REQUEST_LABELS[request.tipo]]
+  const hay = [request.client?.nombre, request.client?.dni, request.client?.celular, request.mensaje, ...requestThread(request).map((m) => m.texto), request.asignado_a, requestSubject(request), CLIENT_REQUEST_LABELS[request.tipo]]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
@@ -221,6 +221,7 @@ function RequestRow({ request, active, onSelect }: { request: ClientRequest; act
   const meta = REQUEST_META[request.tipo];
   const subject = requestSubject(request).split(" · ")[0];
   const isNew = request.estado === "nueva";
+  const last = lastClientMessage(request);
   return (
     <button
       type="button"
@@ -234,17 +235,17 @@ function RequestRow({ request, active, onSelect }: { request: ClientRequest; act
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className={cn("truncate text-sm text-slate-950", isNew ? "font-bold" : "font-semibold")}>{request.client?.nombre ?? "Cliente"}</span>
-          <span className="ml-auto shrink-0 text-xs text-slate-400">{timeAgo(request.created_at)}</span>
+          <span className="ml-auto shrink-0 text-xs text-slate-400">{timeAgo(last.at)}</span>
         </span>
         <span className="mt-0.5 flex items-center gap-1.5 text-xs">
           <span className="font-semibold text-slate-700">{meta.label}</span>
           {subject ? <span className="truncate text-slate-500">· {subject}</span> : null}
         </span>
-        {request.mensaje ? <span className="mt-1 line-clamp-1 text-xs text-slate-500">{request.mensaje}</span> : null}
+        {last.texto ? <span className="mt-1 line-clamp-1 text-xs text-slate-500">{last.texto}</span> : null}
         <span className="mt-1.5 flex items-center gap-2">
           {isNew ? (
             <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#ff0a8a]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#ff0a8a]" />Nueva
+              <span className="h-1.5 w-1.5 rounded-full bg-[#ff0a8a]" />{last.reply ? "Te contestó" : "Nueva"}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500">
@@ -445,18 +446,27 @@ function RequestDetail({
               <p className="text-[11px] text-slate-400">{timeAgo(request.created_at)} desde la app</p>
             </div>
           </div>
-          {request.respuesta ? (
-            <div className="flex justify-end">
-              <div className="max-w-[85%]">
-                <div className="rounded-2xl rounded-tr-sm bg-slate-900 px-3.5 py-2.5 text-sm text-white">
-                  <p className="whitespace-pre-wrap">{request.respuesta}</p>
+          {requestThread(request).map((message, i) =>
+            message.de === "cliente" ? (
+              <div key={`${message.at}-${i}`} className="max-w-[85%] pl-9">
+                <div className="rounded-2xl rounded-tl-sm bg-slate-100 px-3.5 py-2.5 text-sm text-slate-800">
+                  <p className="whitespace-pre-wrap">{message.texto}</p>
                 </div>
-                <p className="mt-1 text-right text-[11px] text-slate-400">
-                  Respuesta de la agencia{request.asignado_a ? ` · ${request.asignado_a}` : ""} · {timeAgo(request.updated_at)}
-                </p>
+                <p className="mt-1 text-[11px] text-slate-400">{timeAgo(message.at)} desde la app</p>
               </div>
-            </div>
-          ) : null}
+            ) : (
+              <div key={`${message.at}-${i}`} className="flex justify-end">
+                <div className="max-w-[85%]">
+                  <div className="rounded-2xl rounded-tr-sm bg-slate-900 px-3.5 py-2.5 text-sm text-white">
+                    <p className="whitespace-pre-wrap">{message.texto}</p>
+                  </div>
+                  <p className="mt-1 text-right text-[11px] text-slate-400">
+                    Respuesta de la agencia{request.asignado_a ? ` · ${request.asignado_a}` : ""} · {timeAgo(message.at)}
+                  </p>
+                </div>
+              </div>
+            ),
+          )}
         </div>
 
         {/* Responder */}
@@ -573,7 +583,14 @@ export function SolicitudesTab({ onChange }: { onChange?: () => void }) {
       .catch(() => undefined);
   }, [fetchRequests]);
 
-  const byState = useMemo(() => requests.filter((r) => matchesState(r, estado) && matchesSearch(r, query.trim())), [requests, estado, query]);
+  // Primero lo último que escribieron: una consulta vieja con una contestación nueva sube.
+  const byState = useMemo(
+    () =>
+      requests
+        .filter((r) => matchesState(r, estado) && matchesSearch(r, query.trim()))
+        .sort((a, b) => Date.parse(lastClientMessage(b).at) - Date.parse(lastClientMessage(a).at)),
+    [requests, estado, query],
+  );
   const visible = useMemo(() => byState.filter((r) => !tipo || r.tipo === tipo), [byState, tipo]);
   const stateCount = (f: StateFilter) => requests.filter((r) => matchesState(r, f)).length;
   const typeCount = (t: ClientRequestType) => byState.filter((r) => r.tipo === t).length;

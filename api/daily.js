@@ -432,7 +432,8 @@ export async function runDailyRoutine(options = {}) {
     createdAlerts,
   };
 
-  // Avisos de Mi JD a los clientes: bajas de precio de favoritos y búsquedas guardadas.
+  // Avisos de Mi JD a los clientes: bajas de precio de favoritos, búsquedas guardadas, y service,
+  // VTV y cuota de su auto.
   let miJd = null;
   if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
@@ -440,6 +441,12 @@ export async function runDailyRoutine(options = {}) {
       miJd = await runMiJdNotices({ dryRun });
     } catch (error) {
       errors.push(`avisos Mi JD: ${error instanceof Error ? error.message : "error"}`);
+    }
+    try {
+      const { runReminderNotices } = await import("./_mi/recordatorios.js");
+      miJd = { ...miJd, ...(await runReminderNotices({ dryRun, today: todayInArgentina() })) };
+    } catch (error) {
+      errors.push(`recordatorios Mi JD: ${error instanceof Error ? error.message : "error"}`);
     }
   }
 

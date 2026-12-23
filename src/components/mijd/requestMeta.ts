@@ -1,6 +1,6 @@
 import { AlertTriangle, Bug, CarFront, Store, Tag, Wrench, type LucideIcon } from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
-import type { ClientRequest, ClientRequestState, ClientRequestType, ProblemData } from "@/types/miJd";
+import type { ClientRequest, ClientRequestState, ClientRequestType, ProblemData, RequestMessage } from "@/types/miJd";
 
 /** Icono y color de cada tipo de solicitud: el vendedor la identifica de un vistazo. */
 export const REQUEST_META: Record<ClientRequestType, { icon: LucideIcon; label: string; verb: string; chip: string; tile: string }> = {
@@ -18,6 +18,18 @@ export function problemDevice(request: ClientRequest) {
   const d = request.datos as unknown as ProblemData;
   const app = d.version_app ? `Mi JD ${d.version_app}${d.build ? ` (${d.build})` : ""}` : "";
   return [d.sistema, d.modelo, app, d.seccion ? `en ${d.seccion}` : ""].filter(Boolean).join(" · ");
+}
+
+/** Ida y vuelta después del primer mensaje: lo que contestó cada uno, hasta la respuesta actual. */
+export function requestThread(request: ClientRequest): RequestMessage[] {
+  const hilo = Array.isArray(request.datos?.hilo) ? request.datos.hilo : [];
+  return request.respuesta ? [...hilo, { de: "agencia", texto: request.respuesta, at: request.updated_at }] : hilo;
+}
+
+/** Lo último que escribió el cliente: su contestación más nueva o la solicitud original. */
+export function lastClientMessage(request: ClientRequest): { texto: string | null; at: string; reply: boolean } {
+  const last = requestThread(request).filter((m) => m.de === "cliente").at(-1);
+  return last ? { texto: last.texto, at: last.at, reply: true } : { texto: request.mensaje, at: request.created_at, reply: false };
 }
 
 export const STATE_META: Record<ClientRequestState, { label: string; chip: string; dot: string }> = {

@@ -10,9 +10,12 @@ process.env.MI_JD_SESSION_SECRET = "secret-de-prueba";
 
 const { default: route } = await import("../api/mi/[action].js");
 const { setTransportForTests } = await import("../api/_mi/mail.js");
+const { resetContactLimit } = await import("../api/_mi/contacto.js");
 const { priceDropNotices, searchNotices, matchesSearch } = await import("../api/_mi/avisos.js");
 
 let tables;
+/** Bucket falso: path -> updated_at. */
+let storage = new Map();
 const CLIENT = "11111111-1111-1111-1111-111111111111";
 const OTHER = "22222222-2222-2222-2222-222222222222";
 const VEH = "33333333-3333-3333-3333-333333333333";
@@ -44,7 +47,9 @@ function seed(code = "123456") {
     gestion_jd_saved_searches: [],
     gestion_jd_app_errors: [],
     gestion_jd_app_events: [],
+    meli_leads: [],
   };
+  storage = new Map();
 }
 
 function parseValue(v) {
@@ -85,7 +90,21 @@ function match(row, params) {
 globalThis.fetch = async (url, init = {}) => {
   const u = new URL(url);
   const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-  if (u.pathname.startsWith("/storage/")) return json([]);
+  if (u.pathname.startsWith("/storage/v1/object/list/")) {
+    const { prefix, search } = JSON.parse(init.body);
+    return json([...storage].filter(([path]) => path.startsWith(`${prefix}/${search}`)).map(([path, updated_at]) => ({ name: path.slice(prefix.length + 1), updated_at })));
+  }
+  if (u.pathname.startsWith("/storage/v1/object/sign/")) {
+    return json(JSON.parse(init.body).paths.map((path) => (storage.has(path) ? { path, signedURL: `/object/sign/${path}?token=t` } : { path, signedURL: null, error: "not found" })));
+  }
+  if (u.pathname === "/storage/v1/object/vehicle-files" && init.method === "DELETE") {
+    for (const path of JSON.parse(init.body).prefixes) storage.delete(path);
+    return json([]);
+  }
+  if (u.pathname.startsWith("/storage/v1/object/vehicle-files/")) {
+    storage.set(u.pathname.replace("/storage/v1/object/vehicle-files/", ""), "2026-12-23T10:00:00Z");
+    return json({});
+  }
   const table = u.pathname.replace("/rest/v1/", "");
   const rows = tables[table];
   if (!rows) return json({ code: "42P01", message: `relation "public.${table}" does not exist` }, 404);
@@ -121,8 +140,8 @@ globalThis.fetch = async (url, init = {}) => {
   return json({}, 405);
 };
 
-async function call(action, { method = "POST", body, token, query = {} } = {}) {
-  const request = { method, body, query: { action, ...query }, headers: token ? { authorization: `Bearer ${token}` } : {} };
+async function call(action, { method = "POST", body, token, query = {}, headers = {} } = {}) {
+  const request = { method, body, query: { action, ...query }, headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}) } };
   let status = 200;
   let payload;
   const response = {
@@ -130,12 +149,17 @@ async function call(action, { method = "POST", body, token, query = {} } = {}) {
     setHeader() {},
     status(code) { status = code; return this; },
     json(data) { payload = data; this.headersSent = true; return this; },
+    send(html) { payload = { html }; this.headersSent = true; return this; },
   };
   await route(request, response);
   return { status, ...payload };
 }
 
-beforeEach(() => seed());
+beforeEach(() => {
+  seed();
+  resetContactLimit();
+});
+const session = async () => (await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } })).token;
 
 test("activar con codigo correcto devuelve token y deja la cuenta activa", async () => {
   const r = await call("activar", { body: { dni: "30123456", code: "123456", password: "clave123" } });
@@ -455,4 +479,123 @@ test("avisos: baja de precio de favoritos y unidades nuevas para busquedas", () 
   ], items);
   assert.equal(found.length, 1);
   assert.deepEqual(found[0].data, { unit: "p1" });
+});
+
+test("app: sin sesion da la configuracion publica de la agencia", async () => {
+  tables.gestion_jd_mi_config = [{ id: "mi_jd", data: { whatsapp: "549 2494 111222", precio_catalogo: "contado", apk_url: "https://x/a.apk", apk_version: "0.2.0", respuestas: [{ titulo: "interna" }] } }];
+  const r = await call("app", { method: "GET" });
+  assert.equal(r.android_url, "https://x/a.apk");
+  assert.equal(r.config.whatsapp, "5492494111222");
+  assert.equal(r.config.precio_catalogo, "contado");
+  assert.equal("respuestas" in r.config, false);
+});
+
+test("contacto sin cuenta entra como lead y no se duplica", async () => {
+  const datos = { nombre: "Ana Paz", telefono: "2494 55-5123", price_list_id: "p1", mensaje: "¿Toman usado?" };
+  assert.equal((await call("contacto", { body: datos })).status, 200);
+  assert.equal(tables.meli_leads.length, 1);
+  const lead = tables.meli_leads[0];
+  assert.equal(lead.source, "mi_jd");
+  assert.equal(lead.item_title, "VW Gol");
+  assert.equal(lead.status, "⏳ Sin contactar");
+  assert.equal(lead.raw_json.notas, "¿Toman usado?");
+  // Vuelve a escribir por el mismo auto: se suma al mismo lead y vuelve a la bandeja.
+  lead.status = "✅ Contactado";
+  const again = await call("contacto", { body: { ...datos, mensaje: "Tengo un Fiesta 2015" } });
+  assert.equal(again.duplicate, true);
+  assert.equal(tables.meli_leads.length, 1);
+  assert.match(lead.lead_text, /usado\?\n\nTengo un Fiesta/);
+  assert.equal(lead.status, "⏳ Sin contactar");
+});
+
+test("contacto valida, no acepta vendidas y corta el abuso", async () => {
+  assert.equal((await call("contacto", { body: { nombre: "A", telefono: "2494555123", mensaje: "hola" } })).status, 400);
+  assert.equal((await call("contacto", { body: { nombre: "Ana", telefono: "123", mensaje: "hola" } })).status, 400);
+  assert.equal((await call("contacto", { body: { nombre: "Ana", telefono: "2494555123" } })).status, 400);
+  assert.equal((await call("contacto", { body: { nombre: "Ana", telefono: "2494555123", price_list_id: "p2" } })).status, 404);
+  // El campo trampa lo completan los bots: se les dice que si y no se guarda nada.
+  assert.equal((await call("contacto", { body: { nombre: "Bot", telefono: "2494555123", mensaje: "x", web: "http://spam" } })).status, 200);
+  assert.equal(tables.meli_leads.length, 0);
+  const headers = { "x-forwarded-for": "1.2.3.4, 5.6.7.8" };
+  const all = [];
+  for (let i = 0; i < 6; i++) all.push((await call("contacto", { headers, body: { nombre: "Ana", telefono: `249455512${i}`, mensaje: `hola ${i}` } })).status);
+  assert.deepEqual(all, [200, 200, 200, 200, 200, 429]);
+});
+
+test("contestar una solicitud guarda la conversacion y la vuelve a nueva", async () => {
+  const token = await session();
+  await call("solicitudes", { token, body: { tipo: "postventa", mensaje: "¿Cuándo toca el service?" } });
+  const row = tables.gestion_jd_client_requests[0];
+  Object.assign(row, { respuesta: "A los 10.000 km.", estado: "resuelta", updated_at: "2026-12-20T10:00:00+00:00", datos: null });
+  const r = await call("solicitudes", { token, body: { request_id: row.id, mensaje: " Gracias, ¿me das turno? " } });
+  assert.equal(r.status, 200);
+  assert.equal(row.estado, "nueva");
+  assert.equal(row.respuesta, null);
+  assert.deepEqual(row.datos.hilo.map((m) => [m.de, m.texto]), [["agencia", "A los 10.000 km."], ["cliente", "Gracias, ¿me das turno?"]]);
+  assert.equal(row.datos.hilo[0].at, "2026-12-20T10:00:00+00:00");
+  // Sin respuesta en el medio tambien puede agregar algo, y se conservan los datos que ya habia.
+  row.datos.marca = "Fiat";
+  await call("solicitudes", { token, body: { request_id: row.id, mensaje: "Puedo el jueves" } });
+  assert.equal(row.datos.hilo.length, 3);
+  assert.equal(row.datos.marca, "Fiat");
+  assert.equal((await call("solicitudes", { token, body: { request_id: row.id, mensaje: "  " } })).status, 400);
+});
+
+test("no puede contestar una solicitud ajena", async () => {
+  const token = await session();
+  tables.gestion_jd_client_requests.push({ id: "ajena", client_id: OTHER, tipo: "postventa", estado: "resuelta", respuesta: "x", datos: null, updated_at: "2026-12-20T10:00:00Z" });
+  assert.equal((await call("solicitudes", { token, body: { request_id: "ajena", mensaje: "hola" } })).status, 404);
+  assert.equal(tables.gestion_jd_client_requests[0].respuesta, "x");
+});
+
+test("si el vendedor responde justo antes, la contestacion no le pisa la respuesta", async () => {
+  const token = await session();
+  tables.gestion_jd_client_requests.push({ id: "q1", client_id: CLIENT, tipo: "postventa", estado: "nueva", respuesta: null, datos: null, updated_at: "2026-12-20T10:00:00Z" });
+  const row = tables.gestion_jd_client_requests[0];
+  const original = globalThis.fetch;
+  let raced = false;
+  globalThis.fetch = async (url, init = {}) => {
+    if (!raced && init.method === "PATCH" && String(url).includes("client_requests")) {
+      raced = true;
+      Object.assign(row, { respuesta: "Pasá mañana.", estado: "resuelta", updated_at: "2026-12-20T10:05:00Z" });
+    }
+    return original(url, init);
+  };
+  try {
+    assert.equal((await call("solicitudes", { token, body: { request_id: "q1", mensaje: "¿Hola?" } })).status, 200);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.deepEqual(row.datos.hilo.map((m) => m.texto), ["Pasá mañana.", "¿Hola?"]);
+});
+
+test("foto del auto: se guarda una por auto, llega en me y se puede sacar", async () => {
+  const token = await session();
+  const foto = "data:image/jpeg;base64,/9j/AA==";
+  assert.equal((await call("auto", { token, body: { vehicle_id: VEH2, foto } })).status, 403);
+  assert.equal((await call("me", { method: "GET", token })).vehicles[0].photo_url, null);
+  assert.equal((await call("auto", { token, body: { vehicle_id: VEH, foto } })).status, 200);
+  await call("auto", { token, body: { vehicle_id: VEH, foto } });
+  assert.deepEqual([...storage.keys()], [`mi-jd/${CLIENT}/auto-${VEH}.jpg`]);
+  const me = await call("me", { method: "GET", token });
+  assert.match(me.vehicles[0].photo_url, /auto-3333.*token=t$/);
+  assert.match(me.vehicles[0].photo_key, new RegExp(`^${VEH}-\\d+$`));
+  assert.equal((await call("auto", { token, body: { vehicle_id: VEH, foto: null } })).status, 200);
+  assert.equal(storage.size, 0);
+});
+
+test("link compartido: muestra la unidad, escapa lo que venga de la planilla y no muestra vendidas", async () => {
+  Object.assign(tables.gestion_jd_catalogo[0], { unit: 'Gol <img src=x onerror=alert(1)>', year_label: "2019", km_label: "78000", currency: "USD", cash_price: 12500, photos: ["https://f/1.jpg", "javascript:alert(1)"] });
+  const ok = await call("ver", { method: "GET", query: { id: "p1" }, headers: { host: "gestion-jd.vercel.app" } });
+  assert.equal(ok.status, 200);
+  assert.match(ok.html, /US\$ 12\.500/);
+  assert.match(ok.html, /78\.000 km/);
+  assert.match(ok.html, /og:image" content="https:\/\/f\/1\.jpg"/);
+  assert.match(ok.html, /mijd:\/\/unidad\/p1/);
+  assert.match(ok.html, /og:url" content="https:\/\/gestion-jd\.vercel\.app\/u\/p1"/);
+  assert.doesNotMatch(ok.html, /<img src=x|javascript:alert/);
+  const sold = await call("ver", { method: "GET", query: { id: "p2" } });
+  assert.equal(sold.status, 404);
+  assert.match(sold.html, /ya no está publicado/);
+  assert.equal((await call("ver", { method: "GET", query: { id: "../x" } })).status, 404);
 });
